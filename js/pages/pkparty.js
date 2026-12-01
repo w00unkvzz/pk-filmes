@@ -52,6 +52,7 @@ let partyControlsTimer = 0;
 let typingUsers = new Map();
 let typingPruneTimer = 0;
 let lastTypingSent = 0;
+let lastTypingValue = "";
 
 const DIRECT_VIDEO = /\.(mp4|webm|ogv|mov|m3u8)(\?|#|$)/i;
 
@@ -227,6 +228,7 @@ function cleanupParty() {
   typingPruneTimer = 0;
   typingUsers.clear();
   lastTypingSent = 0;
+  lastTypingValue = "";
   try {
     const sb = getClient();
     if (realtimeChannel) sb?.removeChannel(realtimeChannel);
@@ -892,6 +894,7 @@ function mountRoom() {
     const text = input.value.trim();
     if (!text) return;
     input.value = "";
+    lastTypingValue = "";
     const optimistic = {
       client_id: uuid(),
       user_id: user.id,
@@ -917,8 +920,20 @@ function mountRoom() {
     }
   });
 
-  qs("#party-chat-input")?.addEventListener("input", (event) => {
-    if (String(event.target.value || "").trim()) broadcastTyping();
+  const chatInput = qs("#party-chat-input");
+  chatInput?.addEventListener("focus", () => {
+    // O teclado móvel pode disparar `input` ao abrir sem o usuário digitar.
+    // Guarda o valor atual para ignorar esse evento e só anunciar mudança real.
+    lastTypingValue = chatInput.value;
+  });
+  chatInput?.addEventListener("input", (event) => {
+    const value = String(event.target.value || "");
+    if (value === lastTypingValue) return;
+    lastTypingValue = value;
+    if (value.trim()) broadcastTyping();
+  });
+  chatInput?.addEventListener("blur", () => {
+    lastTypingValue = "";
   });
 
   if (!window.__w00PartyKeyBound) {

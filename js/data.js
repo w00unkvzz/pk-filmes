@@ -105,7 +105,7 @@ function normalizeCatalogItem(raw, index) {
   };
 }
 
-const CACHE_KEY = "w00filmes.catalog_cache_v7";
+const CACHE_KEY = "w00filmes.catalog_cache_v8";
 const CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
 function readCache() {
@@ -173,12 +173,6 @@ const ID_INDEX = new Map();
 for (const item of CATALOG) { ID_INDEX.set(item.id, item); }
 export const byId = (id) => ID_INDEX.get(id) || null;
 
-// Upcoming titles are intentionally empty until the operator supplies their
-// own release list, so no placeholder film appears in the catalog.
-export const UPCOMING = [];
-
-
-
 export const DEFAULT_USER = {
   id: "local-user",
   name: "Visitante",
@@ -238,12 +232,17 @@ for (const group of SERIES_GROUP_LIST) {
   }));
   const baseItem = group.first.item;
   const showTitle = group.base || baseItem.title;
+  const latestAdded = group.items.reduce((latest, entry) => {
+    const value = String(entry.item.addedAt || "");
+    return value > latest ? value : latest;
+  }, "");
   const titleEsc = String(showTitle).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
   group.show = {
     ...baseItem,
     id: baseItem.id,
     title: showTitle,
     titleEsc,
+    addedAt: latestAdded || baseItem.addedAt,
     type: "series",
     isShow: true,
     groupKey: group.key,
@@ -258,6 +257,14 @@ export const movies = CATALOG.filter((item) => item.type === "movie");
 export const series = SERIES_GROUP_LIST.map((group) => group.show);
 export const catalogTitles = [...movies, ...series];
 export const allGenres = [...new Set(catalogTitles.flatMap((item) => item.genres))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+// Ordem de chegada ao catálogo, do mais novo para o mais antigo. Séries usam
+// a data do episódio mais recente do grupo, não apenas a da primeira temporada.
+export const latestAdditions = [...catalogTitles].sort((a, b) => {
+  const byAdded = String(b.addedAt || "").localeCompare(String(a.addedAt || ""));
+  if (byAdded) return byAdded;
+  return (b.year || 0) - (a.year || 0) || (b.rating || 0) - (a.rating || 0);
+});
 
 export function getSeriesGroup(value) {
   const item = typeof value === "string" ? byId(value) : value;

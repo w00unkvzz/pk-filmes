@@ -626,7 +626,6 @@ export async function startOnboarding({ authReady } = {}) {
       Promise.all([authPromise, wait(reducedMotion() ? 380 : 1050)]),
       wait(3600)
     ]);
-    await hidePreloader(preloader);
   } else {
     await Promise.race([authPromise, wait(1600)]);
   }
@@ -635,12 +634,19 @@ export async function startOnboarding({ authReady } = {}) {
 
   const user = store.getUser();
   if (user.authed) {
-    if (openPendingProfileIfAny(user)) return true;
+    if (openPendingProfileIfAny(user)) {
+      await hidePreloader(preloader);
+      return true;
+    }
+    await hidePreloader(preloader);
     unlockBodyIfIdle();
     return true;
   }
 
+  // O gate precisa existir antes do preloader sair. Assim o usuário novo vê
+  // a tela de entrar/criar conta direto, sem a home piscar no meio.
   showGate();
+  await hidePreloader(preloader);
   return false;
 }
 

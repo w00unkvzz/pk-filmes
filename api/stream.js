@@ -77,6 +77,15 @@ const MOVIES = {
     ],
     prefer: "GROOT_SD",
     referer: "https://video.playspelis.com/"
+  },
+  // DramasFree também assina o HLS por alguns dias. O parser abaixo lê
+  // `mediaInfoList` da página e devolve a variante 720P renovada.
+  "dinheiro-suspeito": {
+    pages: [
+      "https://www3.dramasfree.com/pt/detail/movie/2HzMCPfkCM1RIGhRKBIXH-The-Rip"
+    ],
+    prefer: "GROOT_SD",
+    referer: "https://www3.dramasfree.com/"
   }
 };
 

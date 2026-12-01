@@ -1,94 +1,64 @@
-// Em breve: upcoming releases, month filter and live countdowns.
-import { UPCOMING, byId } from "../data.js";
-import * as store from "../store.js";
-import { qs, qsa, escapeHTML, formatMonth, formatDate, toast } from "../ui.js";
+// Adicionados: catálogo ordenado pela data em que cada título entrou.
+import { latestAdditions } from "../data.js";
+import { qs, posterCard, emptyState } from "../ui.js";
 
-let countdownTimer = null;
+const PAGE_SIZE = 48;
+let visible = PAGE_SIZE;
 
-function countdownMarkup(date) {
-  const diff = Math.max(0, new Date(date).getTime() - Date.now());
-  const days = Math.floor(diff / 86400000);
-  const hours = Math.floor((diff % 86400000) / 3600000);
-  const minutes = Math.floor((diff % 3600000) / 60000);
-  const seconds = Math.floor((diff % 60000) / 1000);
-  return `<div class="release-countdown" data-countdown="${escapeHTML(date)}">
-    <div class="countdown-cell"><strong>${days}</strong><span>dias</span></div>
-    <div class="countdown-cell"><strong>${String(hours).padStart(2, "0")}</strong><span>horas</span></div>
-    <div class="countdown-cell"><strong>${String(minutes).padStart(2, "0")}</strong><span>min</span></div>
-    <div class="countdown-cell"><strong>${String(seconds).padStart(2, "0")}</strong><span>seg</span></div>
-  </div>`;
+function dateLabel(value) {
+  const match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : "";
 }
 
-function releaseCard(item) {
-  const inList = store.isInWatchlist(item.id);
-  return `<article class="release-card" data-release-month="${item.releaseDate.slice(0, 7)}" data-open-details="${escapeHTML(item.id)}">
-    <div class="release-poster"><div class="poster" style="--c1:${item.colors[0]};--c2:${item.colors[1]}"><div class="poster-ring"></div><span class="poster-title">${escapeHTML(item.title)}</span></div></div>
-    <div class="release-info">
-      <div class="row-between"><h3>${escapeHTML(item.title)}</h3><span class="badge badge-accent"><i class="fa-solid fa-calendar"></i> ${formatDate(item.releaseDate)}</span></div>
-      <p>${escapeHTML(item.genres.join(" · "))} · ${item.type === "series" ? "Série" : "Filme"}</p>
-      ${countdownMarkup(item.releaseDate)}
-      <div class="row-between" style="gap:8px;margin-top:auto">
-        <span class="tiny muted"><i class="fa-solid fa-clock"></i> Estreia em ${formatMonth(item.releaseDate)}</span>
-        <button class="btn btn-sm ${inList ? "btn-primary" : "btn-ghost"}" data-watchlist-detail="${escapeHTML(item.id)}" type="button"><i class="fa-solid ${inList ? "fa-check" : "fa-plus"}"></i>${inList ? "Na lista" : "Lembrar-me"}</button>
-      </div>
-    </div>
-  </article>`;
+function gridMarkup(items) {
+  return items.map((item) => posterCard(item)).join("");
 }
 
 export function renderCartaz() {
-  const months = [...new Set(UPCOMING.map((item) => item.releaseDate.slice(0, 7)))].sort();
+  const total = latestAdditions.length;
+  visible = Math.min(PAGE_SIZE, total);
+  const newest = dateLabel(latestAdditions[0]?.addedAt);
+  const initial = latestAdditions.slice(0, visible);
+
   qs("#page-content").innerHTML = `
     <div class="cartaz-hero">
-      <div class="section-kicker"><i class="fa-solid fa-calendar-days"></i> Agenda de estreias</div>
-      <h1>O que vem por aí.</h1>
-      <p>As próximas estreias do catálogo.</p>
-      <div class="month-strip" id="month-strip">
-        <button class="chip active" data-month-filter="all" type="button"><i class="fa-solid fa-layer-group"></i>Todos</button>
-        ${months.map((month) => `<button class="chip" data-month-filter="${month}" type="button"><i class="fa-regular fa-calendar"></i>${formatMonth(month + "-15")}</button>`).join("")}
+      <div class="section-kicker"><i class="fa-solid fa-clock-rotate-left"></i> Catálogo atualizado</div>
+      <h1>Adicionados recentemente.</h1>
+      <p>Filmes, séries e animes que entraram no w00filmes, do mais novo para o mais antigo${newest ? ` · última adição em ${newest}` : ""}.</p>
+      <div class="row-between" style="gap:12px;margin-top:18px">
+        <span class="result-count">${total} ${total === 1 ? "título" : "títulos"}</span>
       </div>
     </div>
-    <div class="cartaz-grid" id="cartaz-grid">${UPCOMING.map(releaseCard).join("")}</div>
-    <div id="cartaz-empty" class="empty-state ${UPCOMING.length ? "hidden" : ""}" style="margin:20px clamp(18px,3.2vw,46px)">${"<i class=\"fa-solid fa-calendar-xmark\"></i><h3>Nenhum lançamento cadastrado</h3><p>Volte em breve para conferir as novidades.</p>"}</div>`;
+    ${total
+      ? `<div class="catalog-results">
+          <div class="card-grid catalog-grid" id="added-grid">${gridMarkup(initial)}</div>
+          <div class="load-more-wrap" id="added-more-wrap"${visible >= total ? ' hidden' : ''}>
+            <button class="btn btn-ghost" id="added-more" type="button"><i class="fa-solid fa-plus"></i> Carregar mais</button>
+          </div>
+        </div>`
+      : `<div class="catalog-results">${emptyState("fa-layer-group", "Nada adicionado ainda", "Quando um filme, série ou anime entrar no catálogo, ele aparece aqui.")}</div>`}`;
 
-  mountCartaz();
+  mountCartaz(total);
 }
 
-function mountCartaz() {
-  let activeMonth = "all";
-  const apply = () => {
-    let visible = 0;
-    qsa("[data-release-month]").forEach((card) => {
-      const match = activeMonth === "all" || card.dataset.releaseMonth === activeMonth;
-      card.classList.toggle("hidden", !match);
-      if (match) visible += 1;
-    });
-    qs("#cartaz-empty")?.classList.toggle("hidden", visible > 0);
+function mountCartaz(total) {
+  const grid = qs("#added-grid");
+  const more = qs("#added-more");
+  const wrap = qs("#added-more-wrap");
+  if (!grid || !more) return;
+
+  const paint = (items) => {
+    grid.insertAdjacentHTML("beforeend", gridMarkup(items));
+    visible += items.length;
+    if (visible >= total && wrap) wrap.hidden = true;
   };
 
-  qsa("[data-month-filter]").forEach((button) => {
-    button.addEventListener("click", () => {
-      activeMonth = button.dataset.monthFilter;
-      qsa("[data-month-filter]").forEach((entry) => entry.classList.toggle("active", entry === button));
-      apply();
-    });
+  more.addEventListener("click", () => {
+    const next = latestAdditions.slice(visible, visible + PAGE_SIZE);
+    if (!next.length) {
+      if (wrap) wrap.hidden = true;
+      return;
+    }
+    paint(next);
   });
-
-  const update = () => {
-    qsa("[data-countdown]").forEach((el) => {
-      const date = el.dataset.countdown;
-      const diff = Math.max(0, new Date(date).getTime() - Date.now());
-      const days = Math.floor(diff / 86400000);
-      const hours = Math.floor((diff % 86400000) / 3600000);
-      const minutes = Math.floor((diff % 3600000) / 60000);
-      const seconds = Math.floor((diff % 60000) / 1000);
-      const cells = el.querySelectorAll(".countdown-cell strong");
-      if (cells[0]) cells[0].textContent = days;
-      if (cells[1]) cells[1].textContent = String(hours).padStart(2, "0");
-      if (cells[2]) cells[2].textContent = String(minutes).padStart(2, "0");
-      if (cells[3]) cells[3].textContent = String(seconds).padStart(2, "0");
-    });
-  };
-  clearInterval(countdownTimer);
-  countdownTimer = setInterval(update, 1000);
-  update();
 }

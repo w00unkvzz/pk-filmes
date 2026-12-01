@@ -125,7 +125,7 @@ export function renderShell() {
     { page: "home", href: "/", label: "Início" },
     { page: "catalogo", href: "/catalogo?tipo=series", label: "Séries", type: "series" },
     { page: "catalogo", href: "/catalogo?tipo=movie", label: "Filmes", type: "movie" },
-    { page: "cartaz", href: "/em-breve", label: "Novidades" },
+    { page: "cartaz", href: "/em-breve", label: "Adicionados" },
     { page: "perfil", href: "/perfil#minha-lista", label: "Minha lista" }
   ];
   const navActive = (item) => {
