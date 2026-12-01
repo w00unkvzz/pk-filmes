@@ -9,6 +9,7 @@ import {
   mapFriend
 } from "../social.js";
 import { qs, qsa, avatar, escapeHTML, toast, emptyState } from "../ui.js";
+import { openUserProfileModal } from "../user-profile.js";
 
 let searchTimer = null;
 let socialRenderTimer = null;
@@ -33,8 +34,12 @@ function requireLogin() {
   return true;
 }
 
+function profileAttrs(person) {
+  return `data-profile-user="${escapeHTML(person.id)}" data-profile-name="${escapeHTML(person.name || "Convidado")}" data-profile-avatar="${escapeHTML(person.avatar_url || "")}" data-profile-genre="${escapeHTML(person.favoriteGenre || person.favorite_genre || "")}"`;
+}
+
 function personRow(person, actions = "") {
-  return `<div class="user-card">
+  return `<div class="user-card" ${profileAttrs(person)} role="button" tabindex="0">
     ${avatar(person, "md")}
     <div class="grow"><strong>${escapeHTML(person.name)}</strong><span>${escapeHTML(person.favoriteGenre || person.favorite_genre || "w00filmes")}</span></div>
     ${actions}
@@ -42,7 +47,7 @@ function personRow(person, actions = "") {
 }
 
 function friendRow(friend) {
-  return `<div class="friend-mini">${avatar(friend, "md")}
+  return `<div class="friend-mini" ${profileAttrs(friend)} role="button" tabindex="0">${avatar(friend, "md")}
     <div class="grow"><strong>${escapeHTML(friend.name)}</strong><span>amigo desde ${escapeHTML(friend.since || "hoje")}</span></div>
     <span class="status-dot"></span>
     <button class="btn-icon" data-remove-friend="${escapeHTML(friend.friendshipId)}" type="button" title="Remover amigo" aria-label="Remover amigo"><i class="fa-solid fa-user-minus"></i></button>
@@ -50,13 +55,25 @@ function friendRow(friend) {
 }
 
 function requestRow(request) {
-  return `<div class="request-card">${avatar(request, "md")}
+  return `<div class="request-card" ${profileAttrs(request)} role="button" tabindex="0">${avatar(request, "md")}
     <div class="grow"><strong>${escapeHTML(request.name)}</strong><span>quer ser seu amigo</span></div>
     <div class="request-actions">
       <button class="yes" data-accept-request="${escapeHTML(request.friendshipId)}" type="button" title="Aceitar" aria-label="Aceitar"><i class="fa-solid fa-check"></i></button>
       <button class="no" data-reject-request="${escapeHTML(request.friendshipId)}" type="button" title="Recusar" aria-label="Recusar"><i class="fa-solid fa-xmark"></i></button>
     </div>
   </div>`;
+}
+
+function openProfileFromCard(person) {
+  if (!person) return;
+  openUserProfileModal(person.dataset.profileUser, {
+    member: {
+      user_id: person.dataset.profileUser,
+      name: person.dataset.profileName || "Convidado",
+      avatar_url: person.dataset.profileAvatar || "",
+      favorite_genre: person.dataset.profileGenre || ""
+    }
+  });
 }
 
 function resultRow(result) {
@@ -242,6 +259,23 @@ async function refreshAmigos() {
 }
 
 function mountAmigos() {
+  const page = qs(".friends-layout");
+  if (page && !page.dataset.profileBound) {
+    page.dataset.profileBound = "1";
+    page.addEventListener("click", (event) => {
+      if (event.target.closest("button, a, input, select, textarea")) return;
+      openProfileFromCard(event.target.closest("[data-profile-user]"));
+    });
+    page.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      if (event.target.closest("button, a, input, select, textarea")) return;
+      const person = event.target.closest("[data-profile-user]");
+      if (!person) return;
+      event.preventDefault();
+      openProfileFromCard(person);
+    });
+  }
+
   qsa("[data-add-friend], [data-accept-request], [data-reject-request], [data-remove-friend]").forEach((button) => {
     if (button.dataset.bound) return;
     button.dataset.bound = "1";

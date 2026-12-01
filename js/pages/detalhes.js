@@ -61,8 +61,6 @@ function metaMarkup({ year, runtime, seasons, type }) {
     bits.push(`<span>${escapeHTML(formatDuration(runtime))}</span>`);
   }
   bits.push('<span class="nf-hd">HD</span>');
-  bits.push('<i class="fa-solid fa-audio-description" title="Audiodescrição" aria-label="Audiodescrição"></i>');
-  bits.push('<i class="fa-solid fa-closed-captioning" title="Legendas" aria-label="Legendas"></i>');
   return bits.join('<span class="nf-dot"></span>');
 }
 
@@ -205,7 +203,21 @@ function openWatchOptions({ show, playId, selected }) {
   });
 }
 
+function preloadImage(url) {
+  if (!url) return;
+  const image = new Image();
+  image.decoding = "async";
+  image.fetchPriority = "high";
+  image.src = url;
+}
+
 function closeDetails() {
+  const current = `${location.pathname}${location.search}${location.hash}`;
+  const from = history.state?.from;
+  if (from && from !== current) {
+    history.back();
+    return;
+  }
   navigate("/");
 }
 
@@ -238,6 +250,7 @@ export function renderDetalhes() {
   const initialVibe = vibeMarkup(initialGenres);
   const seasonNumber = selected?.season || group?.seasons?.[0]?.number || 1;
 
+  preloadImage(initialBackdrop);
   document.title = `${title} — w00filmes`;
 
   content.innerHTML = `
@@ -432,6 +445,7 @@ async function hydrateDetails({ item, group, show, selected, request, playId, se
     }, { once: true });
   });
 
+  preloadImage(backdrop);
   const bg = qs("#details-bg");
   if (bg && backdrop) bg.style.backgroundImage = `url("${backdrop}")`;
 

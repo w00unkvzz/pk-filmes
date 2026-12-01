@@ -32,6 +32,7 @@ import {
   toast,
   formatClock
 } from "../ui.js";
+import { openUserProfileModal } from "../user-profile.js";
 
 let realtimeChannel = null;
 let lobbyChannel = null;
@@ -53,8 +54,71 @@ let typingUsers = new Map();
 let typingPruneTimer = 0;
 let lastTypingSent = 0;
 let lastTypingValue = "";
+let roomMeta = { banned: [], muted: [] };
+
+const voice = {
+  joined: false,
+  muted: false,
+  stream: null,
+  context: null,
+  meterTimer: 0,
+  peers: new Map(),
+  analysers: new Map(),
+  audioEls: new Map(),
+  icePending: new Map(),
+  participants: new Map(),
+  speaking: new Set()
+};
 
 const DIRECT_VIDEO = /\.(mp4|webm|ogv|mov|m3u8)(\?|#|$)/i;
+
+function normalizeMetaList(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((entry) => typeof entry === "string" ? { id: entry, name: "", avatar_url: "" } : entry)
+    .filter((entry) => entry?.id)
+    .map((entry) => ({
+      id: String(entry.id),
+      name: entry.name || "",
+      avatar_url: entry.avatar_url || ""
+    }));
+}
+
+function syncRoomMeta(state = room?.playback_state) {
+  roomMeta = {
+    banned: normalizeMetaList(state?.banned),
+    muted: normalizeMetaList(state?.muted)
+  };
+}
+
+function metaHas(list, id) {
+  return Boolean(id) && list.some((entry) => String(entry.id) === String(id));
+}
+
+function metaAdd(list, person) {
+  const id = person?.id || person?.user_id;
+  if (!id || metaHas(list, id)) return;
+  list.push({
+    id: String(id),
+    name: person.name || "Convidado",
+    avatar_url: person.avatar_url || ""
+  });
+}
+
+function metaRemove(list, id) {
+  return list.filter((entry) => String(entry.id) !== String(id));
+}
+
+function memberFor(userId) {
+  if (String(userId) === String(user?.id)) {
+    return { user_id: user.id, name: user.name, avatar_url: user.avatar_url || "", is_host: isHost };
+  }
+  return members.find((member) => String(member.user_id) === String(userId)) || null;
+}
+
+function selfVoiceParticipant() {
+  return { user_id: user.id, name: user.name, avatar_url: user.avatar_url || "" };
+}
 
 function activeRoomCode() {
   return String(getRoute().roomCode || new URLSearchParams(location.search).get("sala") || "").toUpperCase();
@@ -229,6 +293,7 @@ function cleanupParty() {
   typingUsers.clear();
   lastTypingSent = 0;
   lastTypingValue = "";
+  leaveVoice(false);
   try {
     const sb = getClient();
     if (realtimeChannel) sb?.removeChannel(realtimeChannel);
@@ -243,6 +308,10 @@ function cleanupParty() {
   isHost = false;
   applyingRemote = false;
   remotePaused = false;
+  roomMeta = { banned: [], muted: [] };
+  voice.icePending.clear();
+  voice.participants.clear();
+  voice.speaking.clear();
 }
 
 export function hasActivePartyRoom() {
@@ -465,9 +534,14 @@ async function openRoom(code) {
     room = await getRoom(joined.id);
     if (!stillActive()) return;
     if (!room) throw new Error("room not found");
+    syncRoomMeta(room.playback_state);
+    if (metaHas(roomMeta.banned, user.id)) {
+      await leaveRoom(room.id).catch(() => {});
+      throw new Error("banned from room");
+    }
     movie = movieForRoom(room);
     isHost = room.host === user.id;
-    members = await roomMembers(room.id);
+    members = (await roomMembers(room.id)).filter((member) => !metaHas(roomMeta.banned, member.user_id));
     if (!stillActive()) return;
     const messages = await loadMessages(room.id);
     if (!stillActive()) return;
@@ -480,9 +554,338 @@ async function openRoom(code) {
       ? "Esta sala é privada. Peça um convite novo ao anfitrião."
       : error.message === "room not found"
         ? "Sala não encontrada. Confira o link."
-        : error.message;
+        : String(error.message || "").includes("banned")
+          ? "Você foi expulso desta sala. Só o anfitrião pode liberar sua entrada."
+          : error.message;
     qs("#page-content").innerHTML = `<div class="page-section">${emptyState("fa-tower-broadcast", "Não foi possível entrar", message)}<div class="row" style="justify-content:center;margin-top:14px"><a class="btn btn-primary" href="/party"><i class="fa-solid fa-arrow-left"></i>Voltar ao lobby</a></div></div>`;
   }
+}
+
+/* ---------------------------------------------------------------------------
+ * Voice call (WebRTC mesh over the room Realtime channel)
+ * ------------------------------------------------------------------------ */
+function presenceEntries() {
+  return Object.values(realtimeChannel?.presenceState?.() || {})
+    .flat()
+    .filter((entry) => entry?.user_id);
+}
+
+function sendVoice(event, payload) {
+  if (!realtimeChannel) return;
+  try {
+    realtimeChannel.send({ type: "broadcast", event, payload });
+  } catch {}
+}
+
+function startVoiceAnalyser(stream, userId) {
+  if (!stream) return;
+  try {
+    if (!voice.context) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      voice.context = new AudioCtx();
+    }
+    const resumed = voice.context.resume?.();
+    resumed?.catch?.(() => {});
+    const source = voice.context.createMediaStreamSource(stream);
+    const analyser = voice.context.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.68;
+    source.connect(analyser);
+    voice.analysers.set(String(userId), {
+      analyser,
+      source,
+      data: new Uint8Array(analyser.fftSize)
+    });
+    startVoiceMeter();
+  } catch (error) {
+    console.warn("[party] analisador de voz:", error.message);
+  }
+}
+
+function startVoiceMeter() {
+  if (voice.meterTimer) return;
+  voice.meterTimer = window.setInterval(() => {
+    const next = new Set();
+    voice.analysers.forEach((entry, userId) => {
+      if (userId === String(user.id) && voice.muted) return;
+      entry.analyser.getByteTimeDomainData(entry.data);
+      let sum = 0;
+      for (const sample of entry.data) {
+        const centered = (sample - 128) / 128;
+        sum += centered * centered;
+      }
+      const rms = Math.sqrt(sum / entry.data.length);
+      const wasSpeaking = voice.speaking.has(userId);
+      if (rms > (wasSpeaking ? 0.025 : 0.045)) next.add(userId);
+    });
+    const changed = next.size !== voice.speaking.size
+      || [...next].some((id) => !voice.speaking.has(id));
+    if (!changed) return;
+    voice.speaking = next;
+    updateSpeakingClasses();
+  }, 120);
+}
+
+function updateSpeakingClasses() {
+  qsa("[data-voice-speaking]").forEach((element) => {
+    element.classList.toggle("is-speaking", voice.speaking.has(String(element.dataset.voiceSpeaking)));
+  });
+  qsa("[data-party-profile]").forEach((element) => {
+    element.classList.toggle("is-speaking", voice.speaking.has(String(element.dataset.partyProfile)));
+  });
+}
+
+function renderVoiceStrip() {
+  const strip = qs("#party-voice-strip");
+  if (!strip) return;
+  const people = [...voice.participants.values()];
+  if (!voice.joined && !people.length) {
+    strip.innerHTML = `<span class="party-voice-empty">Call de voz desligada</span>`;
+    return;
+  }
+  const ordered = voice.joined
+    ? [selfVoiceParticipant(), ...people.filter((person) => String(person.user_id) !== String(user.id))]
+    : people;
+  strip.innerHTML = ordered.map((person) => {
+    const id = String(person.user_id);
+    const speaking = voice.speaking.has(id);
+    return `<button class="party-voice-person ${speaking ? "is-speaking" : ""}" data-profile-user="${escapeHTML(id)}" data-voice-speaking="${escapeHTML(id)}" type="button" title="${escapeHTML(person.name || "Convidado")}${speaking ? " · falando" : ""}">
+      ${avatar({ name: person.name || "Convidado", avatar_url: person.avatar_url || "" }, "sm")}
+      <span class="voice-name">${escapeHTML(person.name || "Convidado")}</span>
+    </button>`;
+  }).join("");
+}
+
+function updateVoiceButton() {
+  const button = qs("[data-voice-toggle]");
+  if (!button) return;
+  const active = voice.joined && !voice.muted;
+  button.classList.toggle("is-live", voice.joined);
+  button.classList.toggle("is-muted", voice.muted);
+  button.setAttribute("aria-pressed", String(active));
+  button.innerHTML = `<i class="fa-solid fa-microphone${active ? "" : "-slash"}"></i><span>${voice.joined ? (voice.muted ? "Ativar mic" : "Mutar") : "Entrar na call"}</span>`;
+}
+
+async function trackVoicePresence() {
+  if (!realtimeChannel) return;
+  try {
+    await realtimeChannel.track({
+      user_id: user.id,
+      name: user.name,
+      avatar_url: user.avatar_url || "",
+      voice: voice.joined
+    });
+  } catch (error) {
+    console.warn("[party] presença de voz:", error.message);
+  }
+}
+
+async function joinVoice() {
+  if (voice.joined) return;
+  if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined") {
+    toast("Seu navegador não suporta chamada de voz.", "error", "Call");
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      },
+      video: false
+    });
+    voice.stream = stream;
+    voice.joined = true;
+    voice.muted = false;
+    voice.participants.set(String(user.id), selfVoiceParticipant());
+    startVoiceAnalyser(stream, user.id);
+    await trackVoicePresence();
+    sendVoice("voice-join", selfVoiceParticipant());
+    for (const entry of presenceEntries()) {
+      if (String(entry.user_id) === String(user.id) || !entry.voice) continue;
+      voice.participants.set(String(entry.user_id), {
+        user_id: entry.user_id,
+        name: entry.name || "Convidado",
+        avatar_url: entry.avatar_url || ""
+      });
+      if (String(user.id) < String(entry.user_id)) ensureVoicePeer(entry.user_id, true);
+    }
+    renderVoiceStrip();
+    updateVoiceButton();
+    toast("Você entrou na call.", "success", "Voz");
+  } catch (error) {
+    toast("Não foi possível acessar o microfone.", "error", "Call");
+  }
+}
+
+function toggleVoiceMute() {
+  if (!voice.joined || !voice.stream) return;
+  voice.muted = !voice.muted;
+  voice.stream.getAudioTracks().forEach((track) => { track.enabled = !voice.muted; });
+  if (voice.muted) voice.speaking.delete(String(user.id));
+  updateVoiceButton();
+  updateSpeakingClasses();
+  renderVoiceStrip();
+  sendVoice("voice-state", { user_id: user.id, muted: voice.muted });
+}
+
+function attachRemoteAudio(userId, stream) {
+  if (!stream) return;
+  let audio = voice.audioEls.get(String(userId));
+  if (!audio) {
+    audio = document.createElement("audio");
+    audio.autoplay = true;
+    audio.playsInline = true;
+    audio.className = "party-remote-audio";
+    document.body.appendChild(audio);
+    voice.audioEls.set(String(userId), audio);
+  }
+  audio.srcObject = stream;
+  audio.play().catch(() => {});
+  startVoiceAnalyser(stream, userId);
+}
+
+function ensureVoicePeer(remoteId, initiator = false) {
+  if (!voice.joined || !voice.stream || String(remoteId) === String(user.id)) return null;
+  if (typeof RTCPeerConnection === "undefined") return null;
+  let peer = voice.peers.get(String(remoteId));
+  if (peer) return peer;
+
+  const pc = new RTCPeerConnection({
+    iceServers: [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" }
+    ]
+  });
+  peer = { pc, remoteId: String(remoteId), offered: false, remoteSet: false };
+  voice.peers.set(String(remoteId), peer);
+
+  voice.stream.getTracks().forEach((track) => pc.addTrack(track, voice.stream));
+  pc.onicecandidate = (event) => {
+    if (event.candidate) {
+      sendVoice("voice-ice", {
+        from: user.id,
+        to: String(remoteId),
+        candidate: event.candidate
+      });
+    }
+  };
+  pc.ontrack = (event) => {
+    attachRemoteAudio(remoteId, event.streams[0] || new MediaStream([event.track]));
+  };
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+      removeVoicePeer(remoteId);
+      renderVoiceStrip();
+    }
+  };
+
+  if (initiator) {
+    peer.offered = true;
+    pc.createOffer()
+      .then((offer) => pc.setLocalDescription(offer))
+      .then(() => sendVoice("voice-offer", {
+        from: user.id,
+        to: String(remoteId),
+        sdp: pc.localDescription
+      }))
+      .catch((error) => console.warn("[party] offer:", error.message));
+  }
+  return peer;
+}
+
+async function flushPendingIce(peer) {
+  if (!peer) return;
+  const pending = voice.icePending.get(peer.remoteId);
+  if (!pending?.length) return;
+  voice.icePending.delete(peer.remoteId);
+  for (const candidate of pending) {
+    try {
+      await peer.pc.addIceCandidate(new RTCIceCandidate(candidate));
+    } catch (error) {
+      console.warn("[party] ice pendente:", error.message);
+    }
+  }
+}
+
+function removeVoicePeer(userId) {
+  const id = String(userId);
+  const peer = voice.peers.get(id);
+  if (peer) {
+    try { peer.pc.close(); } catch {}
+    voice.peers.delete(id);
+  }
+  const analyser = voice.analysers.get(id);
+  if (analyser) {
+    try { analyser.source.disconnect(); } catch {}
+    voice.analysers.delete(id);
+  }
+  const audio = voice.audioEls.get(id);
+  if (audio) {
+    try { audio.pause(); } catch {}
+    audio.srcObject = null;
+    audio.remove();
+    voice.audioEls.delete(id);
+  }
+  voice.participants.delete(id);
+  voice.speaking.delete(id);
+  voice.icePending.delete(id);
+}
+
+function leaveVoice(announce = true) {
+  if (!voice.joined) return;
+  if (announce) sendVoice("voice-leave", { user_id: user.id });
+  voice.joined = false;
+  voice.muted = false;
+  voice.stream?.getTracks().forEach((track) => track.stop());
+  voice.stream = null;
+  voice.peers.forEach((peer) => { try { peer.pc.close(); } catch {} });
+  voice.peers.clear();
+  voice.analysers.forEach((entry) => { try { entry.source.disconnect(); } catch {} });
+  voice.analysers.clear();
+  voice.audioEls.forEach((audio) => {
+    try { audio.pause(); } catch {}
+    audio.srcObject = null;
+    audio.remove();
+  });
+  voice.audioEls.clear();
+  voice.icePending.clear();
+  voice.participants.clear();
+  voice.speaking.clear();
+  clearInterval(voice.meterTimer);
+  voice.meterTimer = 0;
+  try {
+    const closing = voice.context?.close();
+    closing?.catch?.(() => {});
+  } catch {}
+  voice.context = null;
+  if (announce) trackVoicePresence().catch(() => {});
+  renderVoiceStrip();
+  updateVoiceButton();
+}
+
+function syncVoiceFromPresence() {
+  if (!realtimeChannel) return;
+  const entries = presenceEntries();
+  const voiceIds = new Set(entries.filter((entry) => entry.voice).map((entry) => String(entry.user_id)));
+  for (const id of [...voice.participants.keys()]) {
+    if (id === String(user.id)) continue;
+    if (!voiceIds.has(id)) removeVoicePeer(id);
+  }
+  for (const entry of entries) {
+    const id = String(entry.user_id);
+    if (id === String(user.id) || !entry.voice) continue;
+    voice.participants.set(id, {
+      user_id: entry.user_id,
+      name: entry.name || "Convidado",
+      avatar_url: entry.avatar_url || ""
+    });
+    if (voice.joined && String(user.id) < id) ensureVoicePeer(id, true);
+  }
+  renderVoiceStrip();
+  updateSpeakingClasses();
 }
 
 function renderRoom() {
@@ -563,7 +966,9 @@ function renderRoom() {
           </div>
           <div class="party-actions">
             ${nextEntry ? `<button class="party-action next" data-party-next type="button" title="${escapeHTML(nextEntry.name || nextEntry.item.title)}"><i class="fa-solid fa-forward-step"></i><span>Próximo Episódio</span></button>` : ""}
+            <button class="party-action ${voice.joined ? "is-live" : ""}" data-voice-toggle type="button" aria-pressed="${voice.joined && !voice.muted}"><i class="fa-solid fa-microphone${voice.joined && !voice.muted ? "" : "-slash"}"></i><span>${voice.joined ? (voice.muted ? "Ativar mic" : "Mutar") : "Entrar na call"}</span></button>
             ${isHost ? `<button class="party-action" data-copy-room-link type="button"><i class="fa-solid fa-link"></i><span>Copiar Link</span></button>` : ""}
+            ${isHost ? `<button class="party-action" data-room-controls type="button"${roomMeta.banned.length || roomMeta.muted.length ? "" : " hidden"}><i class="fa-solid fa-user-shield"></i><span>Gerenciar</span></button>` : ""}
             <button class="party-action danger" data-leave-room type="button"><i class="fa-solid fa-right-from-bracket"></i><span>Sair da Sala</span></button>
           </div>
         </div>
@@ -573,6 +978,7 @@ function renderRoom() {
         <div class="party-chat-head">
           <div class="party-chat-title"><h3><i class="fa-solid fa-comments"></i> Chat</h3><span id="party-online-count">${online} online</span></div>
           <div class="party-chat-people" id="party-participants"></div>
+          <div class="party-voice-strip" id="party-voice-strip"></div>
         </div>
         <div class="party-chat-log" id="party-chat-log"></div>
         <form class="party-chat-form" id="party-chat-form">
@@ -584,6 +990,9 @@ function renderRoom() {
 
   renderParticipants();
   renderChat();
+  renderVoiceStrip();
+  updateVoiceButton();
+  updateChatMutedState();
 }
 
 function currentPresenceIds() {
@@ -604,7 +1013,7 @@ async function refreshMembers(onlineIds = new Set()) {
     // Presence only decides the online dot; merging it back into membership
     // resurrects people whose leave has already been committed.
     if (!Array.isArray(next) || !next.length) return;
-    members = next;
+    members = next.filter((member) => !metaHas(roomMeta.banned, member.user_id));
     renderParticipants(onlineIds);
   } catch (error) {
     console.warn("[party] membros:", error.message);
@@ -614,6 +1023,7 @@ async function refreshMembers(onlineIds = new Set()) {
 function syncPresenceMembers() {
   const onlineIds = currentPresenceIds();
   renderParticipants(onlineIds);
+  syncVoiceFromPresence();
   refreshMembers(onlineIds);
 }
 
@@ -626,9 +1036,13 @@ function handlePresenceLeave(payload = {}) {
   if (user?.id) leftIds.delete(user.id);
   if (leftIds.size) {
     members = members.filter((member) => !leftIds.has(member.user_id));
-    leftIds.forEach((id) => typingUsers.delete(id));
+    leftIds.forEach((id) => {
+      typingUsers.delete(id);
+      removeVoicePeer(id);
+    });
     renderTypingIndicator();
     renderParticipants(currentPresenceIds());
+    renderVoiceStrip();
   }
   // Let the leave RPC finish deleting room_members before the DB refresh.
   setTimeout(syncPresenceMembers, 1200);
@@ -642,7 +1056,7 @@ function renderParticipants(onlineIds = new Set()) {
     online: member.user_id === user.id || onlineIds.has(member.user_id)
   }));
   all.sort((a, b) => Number(b.is_host) - Number(a.is_host));
-  list.innerHTML = all.map((person) => `<span class="party-person ${person.is_host ? "is-host" : ""}" title="${escapeHTML(person.name)}${person.is_host ? " · anfitrião" : person.online ? " · online" : " · offline"}">${avatar({ name: person.name, avatar_url: person.avatar_url }, "xs")}${person.is_host ? '<i class="fa-solid fa-crown"></i>' : ""}</span>`).join("");
+  list.innerHTML = all.map((person) => `<span class="party-person ${person.is_host ? "is-host" : ""}${voice.speaking.has(String(person.user_id)) ? " is-speaking" : ""}" data-party-profile="${escapeHTML(person.user_id)}" role="button" tabindex="0" title="${escapeHTML(person.name)}${person.is_host ? " · anfitrião" : person.online ? " · online" : " · offline"}">${avatar({ name: person.name, avatar_url: person.avatar_url }, "xs")}${person.is_host ? '<i class="fa-solid fa-crown"></i>' : ""}${metaHas(roomMeta.muted, person.user_id) ? '<i class="fa-solid fa-microphone-slash party-muted-icon" title="silenciado no chat"></i>' : ""}</span>`).join("");
   const online = all.filter((person) => person.online).length;
   const count = qs("#party-member-count");
   if (count) count.innerHTML = `<i class="fa-solid fa-users"></i> ${all.length}`;
@@ -653,10 +1067,10 @@ function renderParticipants(onlineIds = new Set()) {
 function chatMessageMarkup(message, showIdentity = true) {
   const self = message.user_id === user.id;
   const identity = showIdentity
-    ? avatar({ name: message.sender_name || "Convidado", avatar_url: message.sender_avatar || "" }, "xs")
+    ? `<button class="chat-msg-avatar" data-profile-user="${escapeHTML(message.user_id)}" type="button" aria-label="Ver perfil de ${escapeHTML(message.sender_name || "Convidado")}">${avatar({ name: message.sender_name || "Convidado", avatar_url: message.sender_avatar || "" }, "xs")}</button>`
     : "";
   const name = showIdentity
-    ? `<strong>${escapeHTML(self ? "Você" : message.sender_name || "Convidado")}</strong>`
+    ? `<button class="chat-name" data-profile-user="${escapeHTML(message.user_id)}" type="button">${escapeHTML(self ? "Você" : message.sender_name || "Convidado")}</button>`
     : "";
   return `<div class="chat-msg ${self ? "self" : ""}${showIdentity ? "" : " grouped"}">${identity}<div class="chat-msg-body">${name}<p>${escapeHTML(message.body)}</p></div></div>`;
 }
@@ -744,6 +1158,7 @@ function renderChat() {
 
 function appendChat(message) {
   if (!message?.client_id) return;
+  if (message.user_id !== user.id && metaHas(roomMeta.muted, message.user_id)) return;
   if (chatRows.some((row) => row.client_id === message.client_id)) return;
   const previous = chatRows[chatRows.length - 1];
   const showIdentity = !previous || previous.user_id !== message.user_id;
@@ -853,7 +1268,7 @@ async function goToNextEpisode() {
   heartbeat = null;
   try { qs("#party-video")?.pause(); } catch {}
   try {
-    await updateRoomMovie(room.id, next.item.id, { paused: true, time: 0, at: Date.now() });
+    await updateRoomMovie(room.id, next.item.id, { paused: true, time: 0, at: Date.now() }, roomMeta);
     await refreshRoomState();
     toast(`Próximo episódio: ${next.name || next.item.title}`, "info", "Maratona");
   } catch (error) {
@@ -865,12 +1280,244 @@ async function goToNextEpisode() {
   }
 }
 
+function updateChatMutedState() {
+  const muted = metaHas(roomMeta.muted, user?.id);
+  const form = qs("#party-chat-form");
+  const input = qs("#party-chat-input");
+  if (form) form.classList.toggle("is-muted", muted);
+  if (input) {
+    input.disabled = muted;
+    input.placeholder = muted ? "Você foi silenciado pelo anfitrião." : "Escreva uma mensagem...";
+  }
+  let note = qs("#party-chat-muted");
+  if (muted && form && !note) {
+    note = document.createElement("div");
+    note.id = "party-chat-muted";
+    note.className = "party-chat-muted";
+    note.innerHTML = `<i class="fa-solid fa-comment-slash"></i><span>O anfitrião silenciou você nesta sala.</span>`;
+    form.before(note);
+  }
+  if (!muted) note?.remove();
+  const manage = qs("[data-room-controls]");
+  if (manage) manage.hidden = !(isHost && (roomMeta.banned.length || roomMeta.muted.length));
+}
+
+async function persistRoomMeta() {
+  if (!room?.id || !isHost) return;
+  const video = qs("#party-video");
+  const playback = video
+    ? { paused: video.paused, time: Number(video.currentTime) || 0, at: Date.now() }
+    : { ...(room.playback_state || {}) };
+  delete playback.banned;
+  delete playback.muted;
+  await savePlaybackState(room.id, playback, roomMeta);
+  room = { ...room, playback_state: { ...playback, ...roomMeta } };
+}
+
+async function kickMember(userId) {
+  if (!isHost || !room?.id || String(userId) === String(user.id)) return;
+  const person = memberFor(userId) || { user_id: userId, name: "Convidado", avatar_url: "" };
+  const previousMeta = { banned: [...roomMeta.banned], muted: [...roomMeta.muted] };
+  metaAdd(roomMeta.banned, { id: userId, name: person.name, avatar_url: person.avatar_url });
+  roomMeta.muted = metaRemove(roomMeta.muted, userId);
+  try {
+    await persistRoomMeta();
+    // A policy do host só existe depois da migração 004; se ainda não rodou,
+    // o alvo sai pelo broadcast abaixo e o ban fica no playback_state.
+    try {
+      const { error: removeError } = await getClient().from("room_members")
+        .delete()
+        .eq("room_id", room.id)
+        .eq("user_id", userId);
+      if (removeError) console.warn("[party] remover membro:", removeError.message);
+    } catch (error) {
+      console.warn("[party] remover membro:", error.message);
+    }
+    sendVoice("member-kicked", {
+      sender_id: user.id,
+      user_id: String(userId),
+      name: person.name || "Convidado"
+    });
+    members = members.filter((member) => String(member.user_id) !== String(userId));
+    removeVoicePeer(userId);
+    renderParticipants(currentPresenceIds());
+    renderVoiceStrip();
+    updateChatMutedState();
+    closeModal();
+    toast(`${person.name || "A pessoa"} foi expulsa da sala.`, "success", "Sala");
+  } catch (error) {
+    roomMeta = previousMeta;
+    updateChatMutedState();
+    renderParticipants(currentPresenceIds());
+    renderVoiceStrip();
+    toast(error.message, "error", "Sala");
+  }
+}
+
+async function unbanMember(userId) {
+  if (!isHost || !room?.id) return;
+  const person = roomMeta.banned.find((entry) => String(entry.id) === String(userId));
+  const previousMeta = { banned: [...roomMeta.banned], muted: [...roomMeta.muted] };
+  roomMeta.banned = metaRemove(roomMeta.banned, userId);
+  try {
+    await persistRoomMeta();
+    sendVoice("member-unbanned", { sender_id: user.id, user_id: String(userId) });
+    updateChatMutedState();
+    closeModal();
+    toast(`${person?.name || "A pessoa"} pode entrar de novo.`, "success", "Sala");
+  } catch (error) {
+    roomMeta = previousMeta;
+    updateChatMutedState();
+    renderParticipants(currentPresenceIds());
+    renderVoiceStrip();
+    toast(error.message, "error", "Sala");
+  }
+}
+
+async function muteMember(userId, muted) {
+  if (!isHost || !room?.id || String(userId) === String(user.id)) return;
+  const person = memberFor(userId)
+    || roomMeta.muted.find((entry) => String(entry.id) === String(userId))
+    || roomMeta.banned.find((entry) => String(entry.id) === String(userId))
+    || { user_id: userId, name: "Convidado", avatar_url: "" };
+  const previousMeta = { banned: [...roomMeta.banned], muted: [...roomMeta.muted] };
+  if (muted) metaAdd(roomMeta.muted, { id: userId, name: person.name, avatar_url: person.avatar_url });
+  else roomMeta.muted = metaRemove(roomMeta.muted, userId);
+  try {
+    await persistRoomMeta();
+    sendVoice("member-muted", {
+      sender_id: user.id,
+      user_id: String(userId),
+      muted: Boolean(muted),
+      name: person.name || "Convidado"
+    });
+    updateChatMutedState();
+    closeModal();
+    toast(
+      muted ? `${person.name || "A pessoa"} não pode mais mandar mensagem.` : `${person.name || "A pessoa"} pode voltar a mandar mensagem.`,
+      "success",
+      "Sala"
+    );
+  } catch (error) {
+    roomMeta = previousMeta;
+    updateChatMutedState();
+    renderParticipants(currentPresenceIds());
+    renderVoiceStrip();
+    toast(error.message, "error", "Sala");
+  }
+}
+
+function openMemberProfile(userId) {
+  if (!userId) return;
+  const person = memberFor(userId) || {
+    user_id: userId,
+    name: roomMeta.banned.find((entry) => String(entry.id) === String(userId))?.name || "Convidado",
+    avatar_url: ""
+  };
+  openUserProfileModal(userId, {
+    member: person,
+    room,
+    isHost,
+    isMuted: metaHas(roomMeta.muted, userId),
+    isBanned: metaHas(roomMeta.banned, userId),
+    onMute: muteMember,
+    onKick: kickMember,
+    onUnban: unbanMember
+  });
+}
+
+function openRoomControls() {
+  if (!isHost) return;
+  const row = (person, action, key) => `<div class="friend-mini" data-control-profile="${escapeHTML(person.id)}" role="button" tabindex="0">
+    ${avatar({ name: person.name || "Convidado", avatar_url: person.avatar_url || "" }, "sm")}
+    <div class="grow"><strong>${escapeHTML(person.name || "Convidado")}</strong><span>${key === "banned" ? "expulso da sala" : "silenciado no chat"}</span></div>
+    ${action}
+  </div>`;
+  const content = `
+    <button class="modal-close" data-close-modal type="button" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button>
+    <div class="auth-head"><div class="brand-mark">w00</div><h2>Gerenciar sala</h2></div>
+    <div class="auth-body">
+      <div class="panel-head"><h3>Expulsos</h3><span class="badge badge-soft">${roomMeta.banned.length}</span></div>
+      <div class="my-friends-list">${roomMeta.banned.length
+        ? roomMeta.banned.map((person) => row(person, `<button class="btn btn-sm btn-ghost" data-control-unban="${escapeHTML(person.id)}" type="button">Permitir</button>`, "banned")).join("")
+        : `<p class="tiny muted">Ninguém expulso.</p>`}</div>
+      <div class="panel-head" style="margin-top:16px"><h3>Silenciados</h3><span class="badge badge-soft">${roomMeta.muted.length}</span></div>
+      <div class="my-friends-list">${roomMeta.muted.length
+        ? roomMeta.muted.map((person) => row(person, `<button class="btn btn-sm btn-ghost" data-control-unmute="${escapeHTML(person.id)}" type="button">Permitir</button>`, "muted")).join("")
+        : `<p class="tiny muted">Ninguém silenciado.</p>`}</div>
+    </div>`;
+  openModal(content, {
+    className: "modal-sm",
+    label: "Gerenciar sala",
+    onMount: () => {
+      qsa("[data-control-unban]").forEach((button) => {
+        button.addEventListener("click", async (event) => {
+          event.stopPropagation();
+          await unbanMember(button.dataset.controlUnban);
+          closeModal();
+          openRoomControls();
+        });
+      });
+      qsa("[data-control-unmute]").forEach((button) => {
+        button.addEventListener("click", async (event) => {
+          event.stopPropagation();
+          await muteMember(button.dataset.controlUnmute, false);
+          closeModal();
+          openRoomControls();
+        });
+      });
+      qsa("[data-control-profile]").forEach((entry) => {
+        entry.addEventListener("click", (event) => {
+          if (event.target.closest("button")) return;
+          const person = [...roomMeta.banned, ...roomMeta.muted]
+            .find((item) => String(item.id) === String(entry.dataset.controlProfile));
+          closeModal();
+          openUserProfileModal(entry.dataset.controlProfile, {
+            member: { user_id: entry.dataset.controlProfile, name: person?.name || "Convidado", avatar_url: person?.avatar_url || "" },
+            room,
+            isHost,
+            isMuted: metaHas(roomMeta.muted, entry.dataset.controlProfile),
+            isBanned: metaHas(roomMeta.banned, entry.dataset.controlProfile),
+            onMute: muteMember,
+            onKick: kickMember,
+            onUnban: unbanMember
+          });
+        });
+      });
+    }
+  });
+}
+
 function mountRoom() {
   renderParticipants();
   renderChat();
 
   qs("[data-party-next]")?.addEventListener("click", goToNextEpisode);
   qs("[data-copy-room-link]")?.addEventListener("click", () => copyText(roomShareUrl(), "Link da sala copiado."));
+  qs("[data-voice-toggle]")?.addEventListener("click", () => {
+    if (voice.joined) toggleVoiceMute();
+    else joinVoice();
+  });
+  qs("[data-room-controls]")?.addEventListener("click", openRoomControls);
+  qs("#party-participants")?.addEventListener("click", (event) => {
+    const person = event.target.closest("[data-party-profile]");
+    if (person) openMemberProfile(person.dataset.partyProfile);
+  });
+  qs("#party-participants")?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const person = event.target.closest("[data-party-profile]");
+    if (!person) return;
+    event.preventDefault();
+    openMemberProfile(person.dataset.partyProfile);
+  });
+  qs("#party-chat-log")?.addEventListener("click", (event) => {
+    const person = event.target.closest("[data-profile-user]");
+    if (person) openMemberProfile(person.dataset.profileUser);
+  });
+  qs("#party-voice-strip")?.addEventListener("click", (event) => {
+    const person = event.target.closest("[data-profile-user]");
+    if (person) openMemberProfile(person.dataset.profileUser);
+  });
   qsa("[data-party-fullscreen]").forEach((button) => button.addEventListener("click", () => togglePartyTheater()));
   bindPartyFullscreenListener();
   qs("[data-leave-room]")?.addEventListener("click", async () => {
@@ -890,6 +1537,10 @@ function mountRoom() {
 
   qs("#party-chat-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (metaHas(roomMeta.muted, user.id)) {
+      toast("O anfitrião silenciou você nesta sala.", "error", "Chat");
+      return;
+    }
     const input = qs("#party-chat-input");
     const text = input.value.trim();
     if (!text) return;
@@ -916,7 +1567,13 @@ function mountRoom() {
         renderChat();
       }
     } catch (error) {
-      toast("Mensagem não foi salva. Verifique a conexão.", "error");
+      if (/muted/i.test(error.message || "")) {
+        metaAdd(roomMeta.muted, memberFor(user.id) || selfVoiceParticipant());
+        updateChatMutedState();
+        toast("O anfitrião silenciou você nesta sala.", "error", "Chat");
+      } else {
+        toast("Mensagem não foi salva. Verifique a conexão.", "error");
+      }
     }
   });
 
@@ -951,6 +1608,7 @@ function mountRoom() {
 function leaveRoomOnExit() {
   const currentRoom = room;
   if (!currentRoom?.id) return;
+  leaveVoice(false);
   try {
     realtimeChannel?.send({ type: "broadcast", event: "room-closed", payload: { sender_id: user.id } });
   } catch {}
@@ -980,6 +1638,25 @@ function bindExitCleanup() {
   window.addEventListener("pagehide", leaveRoomOnExit);
 }
 
+function applyRoomMeta(state) {
+  // O host é a fonte da verdade local. O heartbeat de 2s pode trazer uma
+  // atualização atrasada e reverter um mute/ban recém-aplicado.
+  if (isHost) return;
+  const before = JSON.stringify(roomMeta);
+  syncRoomMeta(state);
+  if (metaHas(roomMeta.banned, user.id)) {
+    toast("Você foi expulso desta sala.", "error", "Sala");
+    leaveVoice(false);
+    leaveRoom(room.id).catch(() => {});
+    setTimeout(() => navigate("/party"), 700);
+    return;
+  }
+  if (JSON.stringify(roomMeta) === before) return;
+  updateChatMutedState();
+  renderParticipants(currentPresenceIds());
+  renderVoiceStrip();
+}
+
 async function refreshRoomState() {
   const roomId = room?.id;
   if (!roomId || document.body.dataset.page !== "pkparty") return;
@@ -987,7 +1664,8 @@ async function refreshRoomState() {
     const updated = await getRoom(roomId);
     if (!updated || room?.id !== roomId || document.body.dataset.page !== "pkparty") return;
     const changed = updated.movie_id !== room.movie_id;
-    room = updated;
+    room = { ...room, ...updated };
+    applyRoomMeta(updated.playback_state);
     if (!changed) return;
     if (document.body.classList.contains("party-theater")) togglePartyTheater(false);
     movie = movieForRoom(room);
@@ -1029,6 +1707,107 @@ function connectRoomRealtime() {
     .on("broadcast", { event: "typing" }, ({ payload }) => {
       if (payload?.room_id === room.id) markTyping(payload);
     })
+    .on("broadcast", { event: "voice-join" }, ({ payload }) => {
+      if (!payload?.user_id || String(payload.user_id) === String(user.id)) return;
+      voice.participants.set(String(payload.user_id), {
+        user_id: payload.user_id,
+        name: payload.name || "Convidado",
+        avatar_url: payload.avatar_url || ""
+      });
+      if (voice.joined && String(user.id) < String(payload.user_id)) ensureVoicePeer(payload.user_id, true);
+      renderVoiceStrip();
+    })
+    .on("broadcast", { event: "voice-offer" }, async ({ payload }) => {
+      if (!voice.joined || !payload?.from || String(payload.to) !== String(user.id)) return;
+      const peer = ensureVoicePeer(payload.from, false);
+      if (!peer) return;
+      try {
+        await peer.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        peer.remoteSet = true;
+        await flushPendingIce(peer);
+        const answer = await peer.pc.createAnswer();
+        await peer.pc.setLocalDescription(answer);
+        sendVoice("voice-answer", {
+          from: user.id,
+          to: String(payload.from),
+          sdp: peer.pc.localDescription
+        });
+      } catch (error) {
+        console.warn("[party] answer:", error.message);
+      }
+    })
+    .on("broadcast", { event: "voice-answer" }, async ({ payload }) => {
+      if (!voice.joined || !payload?.from || String(payload.to) !== String(user.id)) return;
+      const peer = voice.peers.get(String(payload.from));
+      if (!peer) return;
+      try {
+        await peer.pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        peer.remoteSet = true;
+        await flushPendingIce(peer);
+      } catch (error) {
+        console.warn("[party] remote answer:", error.message);
+      }
+    })
+    .on("broadcast", { event: "voice-ice" }, async ({ payload }) => {
+      if (!voice.joined || !payload?.from || String(payload.to) !== String(user.id) || !payload.candidate) return;
+      const fromId = String(payload.from);
+      const peer = voice.peers.get(fromId);
+      // O candidato pode chegar antes do offer/answer. Guarda até o
+      // setRemoteDescription para não perder a rota de conexão.
+      if (!peer || !peer.remoteSet) {
+        const pending = voice.icePending.get(fromId) || [];
+        pending.push(payload.candidate);
+        voice.icePending.set(fromId, pending);
+        return;
+      }
+      try {
+        await peer.pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
+      } catch (error) {
+        console.warn("[party] ice:", error.message);
+      }
+    })
+    .on("broadcast", { event: "voice-leave" }, ({ payload }) => {
+      if (!payload?.user_id || String(payload.user_id) === String(user.id)) return;
+      removeVoicePeer(payload.user_id);
+      renderVoiceStrip();
+      updateSpeakingClasses();
+    })
+    .on("broadcast", { event: "voice-state" }, ({ payload }) => {
+      if (!payload?.user_id || String(payload.user_id) === String(user.id)) return;
+      const person = voice.participants.get(String(payload.user_id));
+      if (person) {
+        person.muted = Boolean(payload.muted);
+        renderVoiceStrip();
+      }
+    })
+    .on("broadcast", { event: "member-kicked" }, ({ payload }) => {
+      if (payload?.sender_id !== room.host || !payload?.user_id) return;
+      if (String(payload.user_id) === String(user.id)) {
+        toast("Você foi expulso da sala pelo anfitrião.", "error", "Sala");
+        leaveVoice(false);
+        leaveRoom(room.id).catch(() => {});
+        setTimeout(() => navigate("/party"), 700);
+        return;
+      }
+      members = members.filter((member) => String(member.user_id) !== String(payload.user_id));
+      removeVoicePeer(payload.user_id);
+      renderParticipants(currentPresenceIds());
+      renderVoiceStrip();
+    })
+    .on("broadcast", { event: "member-muted" }, ({ payload }) => {
+      if (payload?.sender_id !== room.host || !payload?.user_id) return;
+      if (payload.muted) metaAdd(roomMeta.muted, { id: payload.user_id, name: payload.name || "Convidado" });
+      else roomMeta.muted = metaRemove(roomMeta.muted, payload.user_id);
+      updateChatMutedState();
+      if (String(payload.user_id) === String(user.id)) {
+        toast(payload.muted ? "O anfitrião silenciou você." : "Você pode voltar a mandar mensagem.", payload.muted ? "info" : "success", "Chat");
+      }
+    })
+    .on("broadcast", { event: "member-unbanned" }, ({ payload }) => {
+      if (payload?.sender_id !== room.host || !payload?.user_id) return;
+      roomMeta.banned = metaRemove(roomMeta.banned, payload.user_id);
+      updateChatMutedState();
+    })
     .on("presence", { event: "sync" }, syncPresenceMembers)
     .on("presence", { event: "join" }, syncPresenceMembers)
     .on("presence", { event: "leave" }, handlePresenceLeave)
@@ -1036,7 +1815,11 @@ function connectRoomRealtime() {
       appendChat(message);
     })
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "rooms", filter: `id=eq.${room.id}` }, ({ new: updated }) => {
-      if (updated.movie_id !== room.movie_id) refreshRoomState();
+      if (!updated) return;
+      const changed = updated.movie_id !== room.movie_id;
+      room = { ...room, ...updated };
+      applyRoomMeta(updated.playback_state);
+      if (changed) refreshRoomState();
     })
     .subscribe(async (status) => {
       if (status !== "SUBSCRIBED") return;
@@ -1044,7 +1827,8 @@ function connectRoomRealtime() {
         await realtimeChannel.track({
           user_id: user.id,
           name: user.name,
-          avatar_url: user.avatar_url || ""
+          avatar_url: user.avatar_url || "",
+          voice: voice.joined
         });
       } catch (error) {
         console.warn("[party] presença:", error.message);
@@ -1251,7 +2035,7 @@ function setupPlayback() {
     if (!isHost || !video || video.paused) return;
     broadcastPlayback();
     const state = { paused: false, time: video.currentTime, at: Date.now() };
-    savePlaybackState(room.id, state).catch(() => {});
+    savePlaybackState(room.id, state, roomMeta).catch(() => {});
   }, 2000);
 }
 
@@ -1270,7 +2054,7 @@ function broadcastPlayback(force = false) {
     paused: video.paused,
     time: video.currentTime,
     at: Date.now()
-  }).catch(() => {});
+  }, roomMeta).catch(() => {});
 }
 
 function setGuestNoteVisible(visible) {

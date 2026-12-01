@@ -1,14 +1,15 @@
-// Profile: Supabase identity, avatar upload, watchlist, history and friends.
+// Profile: Supabase identity, stats, watchlist, history and friends.
 import { byId } from "../data.js";
 import * as store from "../store.js";
-import { uploadAvatar, syncSocialCache } from "../social.js";
+import { syncSocialCache, getProfileCard } from "../social.js";
 import { openProfileStudio } from "../onboarding.js";
+import { openUserProfileModal } from "../user-profile.js";
 import {
-  qs, qsa, avatar, posterCard, posterImage, emptyState, formatDuration, formatDate,
+  qs, qsa, avatar, posterCard, posterImage, emptyState, formatWatchTime, formatDate,
   escapeHTML, toast, bindSlidingTabs, refreshSlidingTabs
 } from "../ui.js";
 
-const validTabs = ["minha-lista", "historico", "amigos", "conquistas"];
+const validTabs = ["minha-lista", "historico", "amigos"];
 
 function currentTab() {
   const hash = location.hash.replace("#", "");
@@ -30,16 +31,6 @@ function historyItem(entry) {
   </article>`;
 }
 
-function achievements(watchlist, history, friends) {
-  return [
-    { icon: "fa-seedling", title: "Primeiro play", text: "Assista a um título", unlocked: history.length > 0 },
-    { icon: "fa-bookmark", title: "Colecionador", text: "3 títulos na lista", unlocked: watchlist.length >= 3 },
-    { icon: "fa-user-group", title: "Conectado", text: "Tenha um amigo", unlocked: friends.length > 0 },
-    { icon: "fa-fire", title: "Maratonista", text: "5 títulos iniciados", unlocked: history.length >= 5 },
-    { icon: "fa-tower-broadcast", title: "Sessão aberta", text: "Crie uma sala no w00 Party", unlocked: false },
-  ];
-}
-
 export async function renderPerfil() {
   if (document.body.dataset.page !== "perfil") return;
   const user = store.getUser();
@@ -50,9 +41,23 @@ export async function renderPerfil() {
   const watchlist = store.getWatchlist().map(byId).filter(Boolean);
   const history = store.getHistory();
   const friends = store.getFriends();
-  const hours = Math.round(history.reduce((total, entry) => total + (entry.progress || 0), 0) / 3600);
+  const stats = store.getWatchStats();
+  let displayStats = stats;
+  if (user.cloud) {
+    try {
+      const card = await getProfileCard(user.id);
+      if (card) {
+        displayStats = {
+          totalSeconds: Math.max(stats.totalSeconds, Number(card.watch_seconds) || 0),
+          movies: Math.max(stats.movies, Number(card.movies_watched) || 0),
+          series: Math.max(stats.series, Number(card.series_watched) || 0),
+          animes: Math.max(stats.animes, Number(card.animes_watched) || 0)
+        };
+      }
+    } catch {}
+    if (document.body.dataset.page !== "perfil") return;
+  }
   const tab = currentTab();
-  const badgeList = achievements(watchlist, history, friends);
 
   qs("#page-content").innerHTML = `
     <section class="profile-cover">
@@ -60,11 +65,7 @@ export async function renderPerfil() {
     </section>
     <div class="profile-head">
       <div class="profile-avatar-wrap">
-        <button class="profile-avatar-btn" id="profile-avatar-edit" type="button" aria-label="Alterar foto ou GIF">
-          ${avatar(user, "xl", "self")}
-          <span class="edit-dot"><i class="fa-solid fa-camera"></i></span>
-        </button>
-        <input type="file" id="avatar-file" class="hidden" accept="image/png,image/jpeg,image/webp,image/gif">
+        ${avatar(user, "xl", "self")}
       </div>
       <div class="profile-identity">
         <div class="row wrap" style="gap:9px"><h1>${escapeHTML(user.name)}</h1>${user.cloud ? '<span class="badge badge-live"><i class="fa-solid fa-cloud"></i>sincronizado</span>' : '<span class="badge badge-soft">local</span>'}</div>
@@ -78,9 +79,11 @@ export async function renderPerfil() {
     <div class="profile-body">
       <div class="profile-main">
         <div class="stat-grid">
+          <div class="stat"><strong>${formatWatchTime(displayStats.totalSeconds)}</strong><span>Tempo assistido</span></div>
+          <div class="stat"><strong>${displayStats.movies}</strong><span>Filmes</span></div>
+          <div class="stat"><strong>${displayStats.series}</strong><span>Séries</span></div>
+          <div class="stat"><strong>${displayStats.animes}</strong><span>Animes</span></div>
           <div class="stat"><strong>${watchlist.length}</strong><span>Na minha lista</span></div>
-          <div class="stat"><strong>${history.length}</strong><span>Títulos iniciados</span></div>
-          <div class="stat"><strong>${hours}h</strong><span>Tempo assistido</span></div>
           <div class="stat"><strong>${friends.length}</strong><span>Amigos</span></div>
         </div>
 
@@ -90,7 +93,6 @@ export async function renderPerfil() {
             <button class="tab ${tab === "minha-lista" ? "active" : ""}" data-profile-tab="minha-lista" type="button">Minha lista</button>
             <button class="tab ${tab === "historico" ? "active" : ""}" data-profile-tab="historico" type="button">Histórico</button>
             <button class="tab ${tab === "amigos" ? "active" : ""}" data-profile-tab="amigos" type="button">Amigos</button>
-            <button class="tab ${tab === "conquistas" ? "active" : ""}" data-profile-tab="conquistas" type="button">Conquistas</button>
           </div>
           <div class="profile-panel-body">
             <div class="profile-tab-panel ${tab === "minha-lista" ? "active" : ""}" id="profile-panel-minha-lista">
@@ -101,10 +103,7 @@ export async function renderPerfil() {
               ${history.length ? `<div class="continue-grid">${history.map(historyItem).join("")}</div>` : emptyState("fa-clock-rotate-left", "Nada assistido ainda", "Quando você abrir um player, o progresso aparece aqui automaticamente.")}
             </div>
             <div class="profile-tab-panel ${tab === "amigos" ? "active" : ""}" id="profile-panel-amigos">
-              ${friends.length ? `<div class="my-friends-list">${friends.map((friend) => `<div class="friend-mini">${avatar(friend, "sm")}<div class="grow"><strong>${escapeHTML(friend.name)}</strong><span>${escapeHTML(friend.favoriteGenre || "amigo")}</span></div><span class="status-dot"></span></div>`).join("")}</div><a class="btn btn-ghost btn-sm" href="/amigos" style="margin-top:13px"><i class="fa-solid fa-user-group"></i>Gerenciar amigos</a>` : emptyState("fa-user-group", "Conecte-se com alguém", "Adicione amigos para compartilhar sessões e salas do w00 Party.")}
-            </div>
-            <div class="profile-tab-panel ${tab === "conquistas" ? "active" : ""}" id="profile-panel-conquistas">
-              <div class="badge-grid">${badgeList.map((badge) => `<div class="achievement ${badge.unlocked ? "" : "locked"}"><i class="fa-solid ${badge.icon}"></i><strong>${escapeHTML(badge.title)}</strong><span>${escapeHTML(badge.text)}</span></div>`).join("")}</div>
+              ${friends.length ? `<div class="my-friends-list">${friends.map((friend) => `<div class="friend-mini" data-profile-user="${escapeHTML(friend.id)}" role="button" tabindex="0">${avatar(friend, "sm")}<div class="grow"><strong>${escapeHTML(friend.name)}</strong><span>${escapeHTML(friend.favoriteGenre || "amigo")}</span></div><span class="status-dot"></span></div>`).join("")}</div><a class="btn btn-ghost btn-sm" href="/amigos" style="margin-top:13px"><i class="fa-solid fa-user-group"></i>Gerenciar amigos</a>` : emptyState("fa-user-group", "Conecte-se com alguém", "Adicione amigos para compartilhar sessões e salas do w00 Party.")}
             </div>
           </div>
         </div>
@@ -127,6 +126,19 @@ export async function renderPerfil() {
 function mountPerfil() {
   bindSlidingTabs(qs(".tabs"), { selector: ".tab", indicator: ".tab-indicator" });
 
+  qs("#profile-panel-amigos")?.addEventListener("click", (event) => {
+    const person = event.target.closest("[data-profile-user]");
+    if (!person) return;
+    openUserProfileModal(person.dataset.profileUser);
+  });
+  qs("#profile-panel-amigos")?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const person = event.target.closest("[data-profile-user]");
+    if (!person) return;
+    event.preventDefault();
+    openUserProfileModal(person.dataset.profileUser);
+  });
+
   qsa("[data-profile-tab]").forEach((button) => {
     button.addEventListener("click", () => {
       const tab = button.dataset.profileTab;
@@ -138,23 +150,6 @@ function mountPerfil() {
   });
 
   qs("#edit-profile")?.addEventListener("click", () => openProfileStudio({ mode: "manage" }));
-  qs("#profile-avatar-edit")?.addEventListener("click", () => qs("#avatar-file")?.click());
-  qs("#avatar-file")?.addEventListener("change", async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const button = qs("#profile-avatar-edit");
-    button?.classList.add("uploading");
-    toast(file.type === "image/gif" ? "Enviando GIF..." : "Enviando foto...", "info", "Upload");
-    try {
-      await uploadAvatar(file);
-      toast("Foto atualizada.", "success", "Perfil");
-    } catch (error) {
-      toast(error.message, "error", "Upload");
-    } finally {
-      button?.classList.remove("uploading");
-      event.target.value = "";
-    }
-  });
 
   qs("#clear-history")?.addEventListener("click", () => {
     store.clearHistory();

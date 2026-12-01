@@ -481,7 +481,7 @@
 .progress > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent-bright), var(--pink)); transition: width .3s var(--ease); }
 .progress.green > span { background: linear-gradient(90deg, #34d399, #e8c37a); }
 .progress.gold > span { background: linear-gradient(90deg, #fbbf24, #fb923c); }
-.stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .stat { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.025); }
 .stat strong { display: block; font-size: 22px; font-family: var(--font-display); line-height: 1; }
 .stat span { display: block; margin-top: 5px; color: var(--muted-2); font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
@@ -560,3 +560,26 @@
   .toast-root { bottom: 84px; }
   .player-modal { border-radius: 0; max-height: 100vh; width: 100%; }
 }
+
+/* Public profile card (friends, chat and party) */
+.user-profile-modal { max-width: 540px; }
+.up-head { display: flex; align-items: center; gap: 16px; padding: 4px 2px 0; }
+.up-avatar .avatar { width: 86px; height: 86px; font-size: 24px; box-shadow: 0 0 0 4px rgba(255,255,255,.06); }
+.up-identity { min-width: 0; }
+.up-identity h2 { margin: 0; font-size: 24px; line-height: 1.1; }
+.up-handle { display: block; margin-top: 4px; color: var(--muted-2); font-size: 12px; }
+.up-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.up-bio { margin: 16px 2px 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.up-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
+.up-stat { padding: 12px 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.025); text-align: center; }
+.up-stat strong { display: block; font-family: var(--font-display); font-size: 18px; line-height: 1; }
+.up-stat span { display: block; margin-top: 5px; color: var(--muted-2); font-size: 8px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.up-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.up-hint { margin: 12px 2px 0; color: var(--muted-2); font-size: 11px; line-height: 1.45; }
+@media (max-width: 520px) {
+  .up-head { align-items: flex-start; gap: 12px; }
+  .up-avatar .avatar { width: 68px; height: 68px; font-size: 20px; }
+  .up-identity h2 { font-size: 20px; }
+  .up-stats { grid-template-columns: repeat(2, 1fr); }
+}
+.friend-mini[data-profile-user], .user-card[data-profile-user] { cursor: pointer; }

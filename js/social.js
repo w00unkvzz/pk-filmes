@@ -378,9 +378,9 @@ export async function roomMembers(roomId) {
   return data || [];
 }
 
-export async function updateRoomMovie(roomId, movieId, playbackState = null) {
+export async function updateRoomMovie(roomId, movieId, playbackState = null, extra = null) {
   const patch = { movie_id: movieId };
-  if (playbackState) patch.playback_state = playbackState;
+  if (playbackState) patch.playback_state = extra ? { ...extra, ...playbackState } : playbackState;
   const { data, error } = await client()
     .from("rooms")
     .update(patch)
@@ -391,10 +391,11 @@ export async function updateRoomMovie(roomId, movieId, playbackState = null) {
   return data;
 }
 
-export async function savePlaybackState(roomId, state) {
+export async function savePlaybackState(roomId, state, extra = null) {
+  const payload = extra ? { ...extra, ...state } : state;
   const { error } = await client()
     .from("rooms")
-    .update({ playback_state: state })
+    .update({ playback_state: payload })
     .eq("id", roomId);
   throwIf(error);
 }
@@ -527,4 +528,95 @@ export async function uploadAvatar(file) {
   }
 
   return data?.avatar_url || avatarUrl;
+}
+
+/* ---------------------------------------------------------------------------
+ * Public profile card + watch stats
+ * ------------------------------------------------------------------------ */
+export async function saveWatchStats(stats) {
+  const user = store.getUser();
+  if (!user.cloud || !user.id || !stats) return null;
+  const payload = {
+    watch_seconds: Math.max(0, Math.floor(Number(stats.totalSeconds) || 0)),
+    movies_watched: Math.max(0, Math.floor(Number(stats.movies) || 0)),
+    series_watched: Math.max(0, Math.floor(Number(stats.series) || 0)),
+    animes_watched: Math.max(0, Math.floor(Number(stats.animes) || 0)),
+    stats_updated_at: new Date().toISOString()
+  };
+  // Um aparelho novo começa com ledger local vazio. Sem o merge por máximo,
+  // o primeiro save rebaixaria as estatísticas que já existem na nuvem.
+  try {
+    const { data: current, error: readError } = await client()
+      .from("profiles")
+      .select("watch_seconds, movies_watched, series_watched, animes_watched")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (!readError && current) {
+      payload.watch_seconds = Math.max(payload.watch_seconds, Number(current.watch_seconds) || 0);
+      payload.movies_watched = Math.max(payload.movies_watched, Number(current.movies_watched) || 0);
+      payload.series_watched = Math.max(payload.series_watched, Number(current.series_watched) || 0);
+      payload.animes_watched = Math.max(payload.animes_watched, Number(current.animes_watched) || 0);
+    }
+  } catch {}
+  const { error } = await client()
+    .from("profiles")
+    .update(payload)
+    .eq("id", user.id);
+  // 42703/PGRST204 = coluna ainda não existe. A migração 004 liga as
+  // estatísticas públicas; sem ela o perfil local continua funcionando.
+  if (error && !["42703", "PGRST204"].includes(error.code)) throw new Error(error.message);
+  return true;
+}
+
+function localRelationFor(userId) {
+  const own = store.getUser();
+  if (own?.id === userId) return { relation: "self", friendship_id: "" };
+  const friend = store.getFriends().find((entry) => entry.id === userId);
+  if (friend) return { relation: "friend", friendship_id: friend.friendshipId || "" };
+  const request = store.getFriendRequests().find((entry) => entry.id === userId);
+  if (request) return { relation: "received", friendship_id: request.friendshipId || "" };
+  return { relation: "none", friendship_id: "" };
+}
+
+export async function getProfileCard(userId) {
+  if (!userId) return null;
+  const { data, error } = await client().rpc("profile_card", { p_user: userId });
+  if (!error) return Array.isArray(data) ? data[0] || null : data;
+
+  // Fallback para instalações que ainda não rodaram a migração 004.
+  const own = store.getUser();
+  if (own?.id === userId) {
+    const stats = store.getWatchStats();
+    return {
+      id: own.id,
+      name: own.name,
+      avatar_url: own.avatar_url || "",
+      bio: own.bio || "",
+      favorite_genre: own.favoriteGenre || "",
+      joined: own.joined || "",
+      watch_seconds: stats.totalSeconds,
+      movies_watched: stats.movies,
+      series_watched: stats.series,
+      animes_watched: stats.animes,
+      ...localRelationFor(userId)
+    };
+  }
+
+  // A view existe desde o schema inicial, mas sem avatar/estatísticas. Tenta
+  // a versão nova e cai para a versão antiga se a migração ainda não rodou.
+  const relation = localRelationFor(userId);
+  const withAvatar = await client()
+    .from("profile_directory")
+    .select("id, name, bio, favorite_genre, joined, avatar_url")
+    .eq("id", userId)
+    .maybeSingle();
+  if (!withAvatar.error && withAvatar.data) return { ...withAvatar.data, ...relation };
+
+  const basic = await client()
+    .from("profile_directory")
+    .select("id, name, bio, favorite_genre, joined")
+    .eq("id", userId)
+    .maybeSingle();
+  if (!basic.error && basic.data) return { ...basic.data, avatar_url: "", ...relation };
+  return null;
 }

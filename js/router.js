@@ -227,8 +227,10 @@ export function navigate(url, { replace = false } = {}) {
     return false;
   }
   const target = cleanUrlFor(next.pathname, next.search, next.hash);
-  if (replace) history.replaceState(history.state || {}, "", target);
-  else history.pushState({}, "", target);
+  const from = `${location.pathname}${location.search}${location.hash}`;
+  const state = { ...(history.state || {}), from };
+  if (replace) history.replaceState(state, "", target);
+  else history.pushState(state, "", target);
   window.dispatchEvent(new CustomEvent("w00:navigate"));
   return true;
 }

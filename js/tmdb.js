@@ -183,9 +183,14 @@ export function synopsisOf(data, fallbackItem) {
 }
 
 export function backdropOf(data, fallbackItem) {
-  if (data?.backdrop_path) return imageUrl(data.backdrop_path, "original");
-  if (data?.poster_path) return imageUrl(data.poster_path, "original");
-  return atSize(fallbackItem?.backdrop || fallbackItem?.poster || "", "original");
+  // Backdrops em `original` chegam a 4K e faziam a capa dos detalhes demorar
+  // 2–3s no celular. w1280 é o maior tamanho que a hero realmente usa.
+  if (data?.backdrop_path) return imageUrl(data.backdrop_path, "w1280");
+  if (data?.poster_path) return imageUrl(data.poster_path, "w780");
+  return atSize(
+    fallbackItem?.backdrop || fallbackItem?.poster || "",
+    fallbackItem?.backdrop ? "w1280" : "w780"
+  );
 }
 
 export function castOf(data) {

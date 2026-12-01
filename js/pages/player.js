@@ -5,6 +5,7 @@ import { getRoute, detailsPath, playerPath, replaceRoute } from "../router.js";
 import * as store from "../store.js";
 import { qs, escapeHTML, formatDuration, formatClock, toast, emptyState } from "../ui.js";
 import { getTitleDetails, getSeasonDetails, tmdbIdFromItem, imageUrl, yearOf, runtimeOf, ratingOf } from "../tmdb.js";
+import { saveWatchStats } from "../social.js";
 import { attachHls, detachHls, isHlsUrl } from "../hls.js";
 
 const DIRECT_VIDEO = /\.(mp4|m4v|webm|ogv|ogg|mov|m3u8)(\?|#|$)/i;
@@ -12,6 +13,15 @@ const EMBED_HOST = /youtube\.com|youtu\.be|vimeo\.com|dailymotion\.com|\/embed\/
 let stripRequest = 0;
 let playerRequest = 0;
 let controlsTimer = 0;
+let flushActivePlayer = null;
+
+if (!window.__w00PlayerPagehideBound) {
+  window.__w00PlayerPagehideBound = true;
+  window.addEventListener("pagehide", () => {
+    if (document.body.dataset.page !== "player") return;
+    try { flushActivePlayer?.(); } catch {}
+  });
+}
 
 function setPlayerControlsHidden(hidden) {
   const overlay = qs("#player-overlay");
@@ -294,6 +304,7 @@ function overlayMarkup(mode, current, group, show) {
 }
 
 function mountPlayer({ item, group, show, current }) {
+  flushActivePlayer = null;
   const stage = qs("#player-stage");
   const overlay = qs("#player-overlay");
   if (!stage || !overlay) return;
@@ -412,6 +423,22 @@ function bindVideoControls({ group, show, current, activeItem }) {
   let introSkipped = false;
   let pendingResume = 0;
   let promptTimer = 0;
+  let pendingWatchSeconds = 0;
+  let lastPlaybackTime = null;
+  let lastStatsSync = 0;
+
+  const flushWatchTime = (sync = false) => {
+    if (pendingWatchSeconds > 0) {
+      const stats = store.addWatchTime(activeItem, pendingWatchSeconds);
+      pendingWatchSeconds = 0;
+      if (sync || Date.now() - lastStatsSync > 60000) {
+        lastStatsSync = Date.now();
+        saveWatchStats(stats).catch(() => {});
+      }
+    } else if (sync) {
+      saveWatchStats(store.getWatchStats()).catch(() => {});
+    }
+  };
 
   if (skipNext && next) {
     skipNext.hidden = false;
@@ -428,8 +455,10 @@ function bindVideoControls({ group, show, current, activeItem }) {
       store.addHistory(activeItem, video.currentTime, duration, group ? {
         episode: { season: current.season, number: current.episode, title: episodeName(current), id: activeItem.id }
       } : {});
+      flushWatchTime();
     }
   };
+  flushActivePlayer = () => { save(true); flushWatchTime(true); };
 
   const setPlayIcon = (playing) => {
     if (playPause) playPause.innerHTML = `<i class="fa-solid fa-${playing ? "pause" : "play"}"></i>`;
@@ -544,6 +573,7 @@ function bindVideoControls({ group, show, current, activeItem }) {
   });
   video.addEventListener("play", () => {
     setBuffering(false);
+    lastPlaybackTime = video.currentTime;
     save(true);
     setPlayIcon(true);
     showControls();
@@ -551,6 +581,8 @@ function bindVideoControls({ group, show, current, activeItem }) {
   video.addEventListener("pause", () => {
     setBuffering(false);
     save(true);
+    flushWatchTime(true);
+    lastPlaybackTime = video.currentTime;
     setPlayIcon(false);
     revealPlayerControls();
   });
@@ -562,11 +594,20 @@ function bindVideoControls({ group, show, current, activeItem }) {
   video.addEventListener("waiting", () => setBuffering(true));
   video.addEventListener("canplay", () => setBuffering(false));
   video.addEventListener("loadeddata", () => setBuffering(false));
-  video.addEventListener("seeked", () => setBuffering(false));
+  video.addEventListener("seeked", () => {
+    setBuffering(false);
+    lastPlaybackTime = video.currentTime;
+  });
   video.addEventListener("timeupdate", () => {
     if (!video.paused) setBuffering(false);
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
     const currentTime = Number.isFinite(video.currentTime) ? video.currentTime : 0;
+    if (!video.paused && lastPlaybackTime !== null) {
+      const delta = currentTime - lastPlaybackTime;
+      // Seeks grandes não contam como tempo assistido.
+      if (delta > 0 && delta < 5) pendingWatchSeconds += delta;
+    }
+    lastPlaybackTime = currentTime;
     if (timeDisplay) timeDisplay.textContent = `${formatClock(currentTime)} / ${formatClock(duration)}`;
     const percent = duration > 0 ? (currentTime / duration) * 100 : 0;
     if (progress) progress.style.width = `${percent}%`;
@@ -596,6 +637,8 @@ function bindVideoControls({ group, show, current, activeItem }) {
   video.addEventListener("ended", () => {
     setBuffering(false);
     const duration = Number.isFinite(video.duration) ? video.duration : 0;
+    lastPlaybackTime = null;
+    flushWatchTime(true);
     store.addHistory(activeItem, duration, duration, group ? {
       episode: { season: current.season, number: current.episode, title: episodeName(current), id: activeItem.id }
     } : {});

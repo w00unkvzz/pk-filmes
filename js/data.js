@@ -78,6 +78,7 @@ function normalizeCatalogItem(raw, index) {
     id,
     title,
     type,
+    category,
     year: Number(raw.ano ?? raw.year) || null,
     genres,
     rating: Number(raw.nota ?? raw.rating ?? 0),
@@ -105,7 +106,7 @@ function normalizeCatalogItem(raw, index) {
   };
 }
 
-const CACHE_KEY = "w00filmes.catalog_cache_v8";
+const CACHE_KEY = "w00filmes.catalog_cache_v9";
 const CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
 function readCache() {
@@ -265,6 +266,11 @@ export const latestAdditions = [...catalogTitles].sort((a, b) => {
   if (byAdded) return byAdded;
   return (b.year || 0) - (a.year || 0) || (b.rating || 0) - (a.rating || 0);
 });
+
+// A aba "Adicionados" começa no lote da Parede de Gelo. Tudo antes disso é
+// catálogo antigo e não deve aparecer na vitrine de novidades.
+export const ADDED_CUTOFF = "2026-10-26";
+export const recentAdditions = latestAdditions.filter((item) => String(item.addedAt || "") >= ADDED_CUTOFF);
 
 export function getSeriesGroup(value) {
   const item = typeof value === "string" ? byId(value) : value;

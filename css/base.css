@@ -245,3 +245,6 @@ button.chip:hover, a.chip:hover { color: var(--text); border-color: var(--line-s
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }
+
+/* `hidden` precisa vencer componentes com display próprio (flex/inline-flex). */
+[hidden] { display: none !important; }

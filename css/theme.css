@@ -376,7 +376,7 @@ select option { background: #111a33; color: #fff; }
 .continue-item .poster { background: var(--surface-3); }
 .continue-item .poster-img { border-radius: inherit; }
 .continue-item .poster.has-image .poster-title { display: none; }
-.stat, .achievement {
+.stat {
   border-color: var(--line);
   background: linear-gradient(145deg, var(--surface-3), var(--surface-1));
 }
@@ -547,12 +547,6 @@ body[data-page="perfil"] .profile-section:last-child { margin-bottom: 0; }
 .stat strong { color: #fff; font-size: 25px; }
 .stat span { color: var(--muted-2); }
 .profile-pet-card { border-radius: 17px; background: linear-gradient(135deg, rgba(124, 58, 237,.14), rgba(124,58,237,.1)); border-color: rgba(168, 85, 247,.16); }
-.achievement { border: 1px solid rgba(168, 85, 247,.12); border-radius: 14px; background: rgba(168, 85, 247,.035); padding: 13px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 5px; }
-.achievement i { font-size: 18px; color: var(--accent-bright); margin-bottom: 3px; }
-.achievement strong { font-size: 10px; }
-.achievement span { font-size: 8.5px; color: var(--muted-2); }
-.achievement.locked { opacity: .35; filter: grayscale(1); }
-.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px,1fr)); gap: 9px; }
 .continue-item { border-radius: 14px; border-color: rgba(168, 85, 247,.12); background: rgba(168, 85, 247,.03); }
 
 /* Empty states */
