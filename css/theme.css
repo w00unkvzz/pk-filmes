@@ -1512,7 +1512,7 @@ body[data-page="pkparty"] .party-chat-form input:focus {
 
 /* -------------------------------------------------------------------------
    Party redesign: chat e pessoas em abas, lista de membros legível e mobile
-   com altura fixa. O palco encolhe quando o teclado abre, mas nunca some.
+   com altura fixa. O palco mantém o tamanho; só o chrome recolhe no teclado.
    ------------------------------------------------------------------------- */
 body[data-page="pkparty"] .party-room-v2 {
   --party-ease-out: cubic-bezier(.23, 1, .32, 1);
@@ -1763,7 +1763,7 @@ body[data-page="pkparty"] .party-chat.party-side { border-radius: 20px; }
     width: 100%;
     height: auto;
     aspect-ratio: 16 / 9;
-    max-height: min(32dvh, 220px);
+    max-height: min(56.25vw, 260px);
     border-radius: 14px;
   }
   .party-room-actions { flex-direction: row; align-items: center; padding: 6px 8px; border-radius: 12px; }
@@ -1793,13 +1793,7 @@ body[data-page="pkparty"] .party-chat.party-side { border-radius: 20px; }
   .party-people-list { padding: 4px 5px 7px; }
   .party-member { min-height: 50px; padding: 8px; }
 
-  body.party-chatting .party-stage {
-    width: min(100%, 206px);
-    height: 116px;
-    max-height: 116px;
-    aspect-ratio: auto;
-    margin-inline: auto;
-  }
+  body.party-chatting .party-side-tabs,
   body.party-chatting .party-room-actions,
   body.party-chatting .party-room-head { display: none; }
   body.party-chatting .party-overlay .player-top-bar,
