@@ -419,6 +419,23 @@ function bindVideoControls({ group, show, current, activeItem }) {
     if (!spinner) return;
     spinner.classList.toggle("is-visible", Boolean(visible) && !video.paused && !video.ended && !video.error);
   };
+  let loadFailed = false;
+  let loadTimer = 0;
+  const clearLoadTimer = () => {
+    if (!loadTimer) return;
+    clearTimeout(loadTimer);
+    loadTimer = 0;
+  };
+  const failPlayback = () => {
+    if (loadFailed) return;
+    loadFailed = true;
+    clearLoadTimer();
+    stageError(activeItem, group);
+  };
+  // Um link expirado não pode deixar o spinner girando para sempre.
+  loadTimer = window.setTimeout(() => {
+    if (video.readyState < 3 && !video.paused) failPlayback();
+  }, 20000);
   let lastSave = 0;
   let introSkipped = false;
   let pendingResume = 0;
@@ -587,13 +604,20 @@ function bindVideoControls({ group, show, current, activeItem }) {
     revealPlayerControls();
   });
   video.addEventListener("playing", () => {
+    clearLoadTimer();
     setBuffering(false);
     setPlayIcon(true);
     showControls();
   });
   video.addEventListener("waiting", () => setBuffering(true));
-  video.addEventListener("canplay", () => setBuffering(false));
-  video.addEventListener("loadeddata", () => setBuffering(false));
+  video.addEventListener("canplay", () => {
+    clearLoadTimer();
+    setBuffering(false);
+  });
+  video.addEventListener("loadeddata", () => {
+    clearLoadTimer();
+    setBuffering(false);
+  });
   video.addEventListener("seeked", () => {
     setBuffering(false);
     lastPlaybackTime = video.currentTime;
@@ -654,7 +678,7 @@ function bindVideoControls({ group, show, current, activeItem }) {
   });
   video.addEventListener("error", () => {
     setBuffering(false);
-    stageError(activeItem, group);
+    failPlayback();
   });
 
   skipIntro?.addEventListener("click", () => {
@@ -681,7 +705,7 @@ function bindVideoControls({ group, show, current, activeItem }) {
   const stream = streamFor(activeItem);
   if (video.dataset.hls === "1") {
     const hls = attachHls(video, stream, {
-      onFatal: () => stageError(activeItem, group),
+      onFatal: failPlayback,
       onReady: () => {
         const started = video.play();
         if (started?.catch) started.catch(() => {});

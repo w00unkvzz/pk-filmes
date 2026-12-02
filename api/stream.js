@@ -41,6 +41,14 @@ const SHOWS_SOLO = {
   }
 };
 
+// Playspelis also signs its HLS URLs for a few days. The detail page is
+// server-rendered with a fresh mediaInfoList, same shape as 123/Solo.
+const SHOWS_PLAYS = {
+  "o-verao-em-que-hikaru-morreu": {
+    1: "tDsGT5eIX4msChIuGnIAE-The-Summer-Hikaru-Died"
+  }
+};
+
 // 123pelicula uses its own delivery host, but the same server-rendered player.
 const SHOWS_PELICULA = {
   "tokyo-revengers": {
@@ -342,6 +350,14 @@ module.exports = async function handler(req, res) {
               referer: "https://latino.solo-latino.com/",
               keyPrefix: "solo"
             })
+          : SHOWS_PLAYS[show]
+            ? await resolveHostedShow({
+                show, season, episode,
+                params: SHOWS_PLAYS,
+                hosts: ["https://video.playspelis.com"],
+                referer: "https://video.playspelis.com/",
+                keyPrefix: "plays"
+              })
           : SHOWS_PELICULA[show]
             ? await resolveHostedShow({
                 show, season, episode,
