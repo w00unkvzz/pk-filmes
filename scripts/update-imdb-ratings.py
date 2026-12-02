@@ -158,10 +158,9 @@ def main() -> int:
                 flush=True,
             )
 
-        if checked_now % 50 == 0:
+        if args.write and checked_now % 50 == 0:
             save_json(args.cache, cache)
-            if args.write:
-                save_json(CATALOG, raw)
+            save_json(CATALOG, raw)
 
         time.sleep(args.sleep)
 
@@ -172,9 +171,8 @@ def main() -> int:
     raw["ratings_checked"] = checked_total
     raw["ratings_total"] = len(ids)
 
-    if checked_now:
-        save_json(args.cache, cache)
     if args.write:
+        save_json(args.cache, cache)
         save_json(CATALOG, raw)
 
     remaining = len(ids) - checked_total
