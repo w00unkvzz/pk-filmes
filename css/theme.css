@@ -1270,6 +1270,10 @@ body.party-theater .sidebar-backdrop { display: none !important; }
   background: rgba(255, 255, 255, 0.18);
   border-color: rgba(255, 255, 255, 0.3);
 }
+.player-overlay .control-icon[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.45);
+}
 .player-overlay .skip-intro-btn,
 .player-overlay .skip-next-btn {
   border-radius: 999px;

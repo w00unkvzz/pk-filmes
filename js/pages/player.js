@@ -136,6 +136,10 @@ function streamFor(item) {
   return normalizeStreamUrl(item?.player || item?.stream || "");
 }
 
+function subtitleFor(item) {
+  return normalizeStreamUrl(item?.subtitle || item?.subtitles || "");
+}
+
 function isDirectVideo(url) {
   if (!url) return false;
   if (DIRECT_VIDEO.test(url)) return true;
@@ -238,9 +242,12 @@ function stageMarkup(item) {
   }
   if (isDirectVideo(stream)) {
     const hls = isHlsUrl(stream);
+    const subtitle = subtitleFor(item);
+    const track = subtitle ? `<track kind="subtitles" src="${escapeHTML(subtitle)}" srclang="pt" label="Português" default>` : "";
     return {
       mode: "direct",
       html: `<video id="player-video" autoplay playsinline preload="metadata" poster="${escapeHTML(item.poster || "")}"${hls ? ' data-hls="1"' : ` src="${escapeHTML(stream)}"`}>
+        ${track}
         <p>Seu navegador não suporta vídeo HTML5. <a href="${escapeHTML(stream)}" target="_blank" rel="noopener">Abrir vídeo</a>.</p>
       </video>`
     };
@@ -295,6 +302,7 @@ function overlayMarkup(mode, current, group, show) {
             </div>
           </div>
           <div class="controls-right">
+            ${current.item.subtitle ? `<button class="control-icon" id="player-captions" type="button" title="Legendas" aria-label="Legendas" aria-pressed="true"><i class="fa-solid fa-closed-captioning"></i></button>` : ""}
             <button class="control-icon" id="player-pip" type="button" title="Picture-in-Picture" aria-label="Picture-in-Picture"><i class="fa-solid fa-clone"></i></button>
             <button class="control-icon" id="player-fullscreen" type="button" title="Tela cheia" aria-label="Tela cheia"><i class="fa-solid fa-expand"></i></button>
           </div>
@@ -410,6 +418,27 @@ function bindVideoControls({ group, show, current, activeItem }) {
   const continueTime = qs("#player-continue-time");
   const volume = qs("#player-volume");
   const mute = qs("#player-mute");
+  const captionsButton = qs("#player-captions");
+  const subtitleTrack = video.querySelector('track[kind="subtitles"]');
+  let captionsOn = Boolean(subtitleTrack);
+  const setCaptions = (on) => {
+    captionsOn = Boolean(on);
+    const track = video.textTracks?.[0];
+    if (track) track.mode = captionsOn ? "showing" : "hidden";
+    captionsButton?.setAttribute("aria-pressed", String(captionsOn));
+  };
+  if (subtitleTrack) {
+    const applyDefault = () => {
+      if (captionsOn) setCaptions(true);
+    };
+    if (video.textTracks?.length) applyDefault();
+    subtitleTrack.addEventListener("load", applyDefault, { once: true });
+    video.addEventListener("loadedmetadata", applyDefault, { once: true });
+    captionsButton?.addEventListener("click", () => {
+      setCaptions(!captionsOn);
+      revealPlayerControls();
+    });
+  }
   const settings = store.getSettings();
   const history = store.getHistoryEntry(activeItem.id);
   const next = group ? nextEpisode(group, current) : null;

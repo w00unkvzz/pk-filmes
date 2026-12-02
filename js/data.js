@@ -94,6 +94,7 @@ function normalizeCatalogItem(raw, index) {
     still: String(raw.still || raw.thumb || "").trim(),
     player,
     stream: player,
+    subtitle: String(raw.subtitle || raw.subtitles || "").trim(),
     trailer: String(raw.trailer || "").trim(),
     colors: Array.isArray(raw.colors) && raw.colors.length >= 2 ? raw.colors : (GENRE_COLORS[genres[0]] || ["#1c0f0a", "#b34724"]),
     featured: Boolean(raw.destaque ?? raw.featured),
@@ -107,7 +108,7 @@ function normalizeCatalogItem(raw, index) {
   };
 }
 
-const CACHE_KEY = "w00filmes.catalog_cache_v16";
+const CACHE_KEY = "w00filmes.catalog_cache_v17";
 const CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
 function readCache() {
