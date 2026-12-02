@@ -190,13 +190,9 @@ export function genresOf(data, fallbackItem) {
   return names.length ? names : (fallbackItem?.genres || []);
 }
 
-export function ratingOf(data, fallbackItem) {
-  // O catálogo é enriquecido com a nota real do IMDb; TMDB fica só como
-  // fallback para títulos que ainda não têm correspondência no dataset.
-  const fallback = Number(fallbackItem?.rating) || 0;
-  if (fallback > 0) return fallback;
-  const value = Number(data?.vote_average);
-  return value > 0 ? Math.round(value * 10) / 10 : 0;
+export function ratingOf(_data, fallbackItem) {
+  // Fonte única: nota IMDb gravada no catálogo. Sem fallback para TMDB.
+  return Number(fallbackItem?.rating) || 0;
 }
 
 export function synopsisOf(data, fallbackItem) {

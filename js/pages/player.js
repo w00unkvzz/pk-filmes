@@ -769,7 +769,7 @@ function episodeCard(entry, show, activeId, tmdbEpisode) {
   const ownStill = entry.item.still ? imageUrl(entry.item.still, "w300") : "";
   const still = ownStill || (tmdbEpisode?.still_path ? imageUrl(tmdbEpisode.still_path, "w300") : show.poster);
   const name = episodeName(entry, tmdbEpisode?.name);
-  const rating = Number(tmdbEpisode?.vote_average) || 0;
+  const rating = Number(entry.item.rating) || 0;
   return `<button class="ep-card ${entry.item.id === activeId ? "active" : ""}" type="button" data-player-episode="${escapeHTML(entry.item.id)}" data-season="${entry.season}" data-episode="${entry.episode}">
     <div class="ep-thumb-wrapper">
       <div class="ep-thumb">
