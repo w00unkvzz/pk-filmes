@@ -43,6 +43,7 @@ let knownMemberIds = new Set();
 let membersSeeded = false;
 let activePartyTab = "chat";
 let partyViewportFrame = 0;
+let renderedMovieId = null;
 let room = null;
 let movie = null;
 let isHost = false;
@@ -296,6 +297,7 @@ function cleanupParty() {
   cancelAnimationFrame(partyViewportFrame);
   partyViewportFrame = 0;
   activePartyTab = "chat";
+  renderedMovieId = null;
   knownMemberIds.clear();
   membersSeeded = false;
   destroyPartyVideo();
@@ -1074,6 +1076,7 @@ function renderRoom() {
   renderVoiceStrip();
   updateVoiceButton();
   updateChatMutedState();
+  renderedMovieId = room?.movie_id || null;
 }
 
 function currentPresenceIds() {
@@ -1498,21 +1501,35 @@ function bindPartyFullscreenListener() {
 async function goToNextEpisode() {
   if (!isHost || !room?.id) return;
   const next = nextRoomEpisode();
-  if (!next) return;
+  if (!next) {
+    toast("Este é o último episódio da série.", "info", "Maratona");
+    return;
+  }
   const button = qs("[data-party-next]");
   if (button) {
     button.disabled = true;
     button.classList.add("is-loading");
   }
+  const previousVideo = qs("#party-video");
+  const wasPlaying = Boolean(previousVideo && !previousVideo.paused);
   clearInterval(heartbeat);
   heartbeat = null;
-  try { qs("#party-video")?.pause(); } catch {}
+  try { previousVideo?.pause(); } catch {}
   try {
-    await updateRoomMovie(room.id, next.item.id, { paused: true, time: 0, at: Date.now() }, roomMeta);
-    await refreshRoomState();
+    const updated = await updateRoomMovie(room.id, next.item.id, { paused: !wasPlaying, time: 0, at: Date.now() }, roomMeta);
+    if (!updated) throw new Error("A sala não confirmou a troca de episódio.");
+    applyRoomRow(updated);
+    // Se o Realtime venceu a corrida, a linha recebida já basta; se a
+    // renderização não reconheceu o novo ID, faz uma leitura final.
+    if (renderedMovieId !== next.item.id) {
+      const latest = await getRoom(room.id);
+      if (latest) applyRoomRow(latest);
+    }
+    if (wasPlaying) safePlay(qs("#party-video"));
     toast(`Próximo episódio: ${next.name || next.item.title}`, "info", "Maratona");
   } catch (error) {
     toast("Não foi possível trocar o episódio.", "error");
+    if (wasPlaying) safePlay(previousVideo);
     if (button) {
       button.disabled = false;
       button.classList.remove("is-loading");
@@ -1729,7 +1746,7 @@ function openRoomControls() {
   });
 }
 
-function mountRoom() {
+function mountRoom({ reconnect = true } = {}) {
   bindPartyViewport();
   setPartyTab(activePartyTab);
   renderParticipants();
@@ -1870,7 +1887,7 @@ function mountRoom() {
   }
 
   bindExitCleanup();
-  connectRoomRealtime();
+  if (reconnect) connectRoomRealtime();
   setupPlayback();
 }
 
@@ -1927,22 +1944,28 @@ function applyRoomMeta(state) {
   renderVoiceStrip();
 }
 
+function applyRoomRow(updated) {
+  if (!updated || !room?.id) return false;
+  room = { ...room, ...updated };
+  applyRoomMeta(updated.playback_state);
+  if (room.movie_id === renderedMovieId) return false;
+  if (document.body.classList.contains("party-theater")) togglePartyTheater(false);
+  movie = movieForRoom(room);
+  renderRoom();
+  mountRoom({ reconnect: false });
+  return true;
+}
+
 async function refreshRoomState() {
   const roomId = room?.id;
-  if (!roomId || document.body.dataset.page !== "pkparty") return;
+  if (!roomId || document.body.dataset.page !== "pkparty") return false;
   try {
     const updated = await getRoom(roomId);
-    if (!updated || room?.id !== roomId || document.body.dataset.page !== "pkparty") return;
-    const changed = updated.movie_id !== room.movie_id;
-    room = { ...room, ...updated };
-    applyRoomMeta(updated.playback_state);
-    if (!changed) return;
-    if (document.body.classList.contains("party-theater")) togglePartyTheater(false);
-    movie = movieForRoom(room);
-    renderRoom();
-    mountRoom();
+    if (!updated || room?.id !== roomId || document.body.dataset.page !== "pkparty") return false;
+    return applyRoomRow(updated);
   } catch (error) {
     console.warn("[party] atualizar sala:", error.message);
+    return false;
   }
 }
 
@@ -2093,10 +2116,7 @@ function connectRoomRealtime() {
     })
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "rooms", filter: `id=eq.${room.id}` }, ({ new: updated }) => {
       if (!updated) return;
-      const changed = updated.movie_id !== room.movie_id;
-      room = { ...room, ...updated };
-      applyRoomMeta(updated.playback_state);
-      if (changed) refreshRoomState();
+      applyRoomRow(updated);
     })
     .subscribe(async (status) => {
       if (status !== "SUBSCRIBED") return;
