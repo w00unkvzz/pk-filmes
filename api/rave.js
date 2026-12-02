@@ -107,6 +107,11 @@ function seriesGroupFor(item) {
 }
 
 function tmdbIdFromItem(item) {
+  const explicit = item?.tmdb_id || item?.tmdbId || item?.tmdb;
+  if (explicit) {
+    const digits = String(explicit).replace(/\D/g, "");
+    if (digits) return digits;
+  }
   const matches = String(item?.id || "").match(/(?:^|-)(\d{3,})(?=-|$)/g) || [];
   const nums = matches.map((entry) => entry.replace(/^-/, "")).filter(Boolean);
   return nums.length ? nums[nums.length - 1] : "";

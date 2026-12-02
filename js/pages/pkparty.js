@@ -52,9 +52,16 @@ let membersSyncTimer = null;
 let partyControlsTimer = 0;
 let typingUsers = new Map();
 let typingPruneTimer = 0;
+let typingStopTimer = 0;
+let typingActive = false;
 let lastTypingSent = 0;
 let lastTypingValue = "";
 let roomMeta = { banned: [], muted: [] };
+
+const TYPING_SEND_THROTTLE_MS = 850;
+const TYPING_STOP_DELAY_MS = 900;
+const TYPING_TTL_MS = 1800;
+const TYPING_PRUNE_INTERVAL_MS = 500;
 
 const voice = {
   joined: false,
@@ -290,6 +297,9 @@ function cleanupParty() {
   partyControlsTimer = 0;
   clearTimeout(typingPruneTimer);
   typingPruneTimer = 0;
+  clearTimeout(typingStopTimer);
+  typingStopTimer = 0;
+  typingActive = false;
   typingUsers.clear();
   lastTypingSent = 0;
   lastTypingValue = "";
@@ -1155,38 +1165,72 @@ function pruneTyping() {
   const now = Date.now();
   let changed = false;
   typingUsers.forEach((entry, id) => {
-    if (now - entry.at > 3400) {
+    if (now - entry.at > TYPING_TTL_MS) {
       typingUsers.delete(id);
       changed = true;
     }
   });
   if (changed) renderTypingIndicator();
-  typingPruneTimer = typingUsers.size ? setTimeout(pruneTyping, 1200) : 0;
+  typingPruneTimer = typingUsers.size ? setTimeout(pruneTyping, TYPING_PRUNE_INTERVAL_MS) : 0;
+}
+
+function clearTyping(payload = {}) {
+  if (!payload?.user_id || payload.user_id === user?.id) return;
+  if (typingUsers.delete(payload.user_id)) renderTypingIndicator();
 }
 
 function markTyping(payload) {
   if (!payload?.user_id || payload.user_id === user.id) return;
+  if (payload.typing === false) {
+    clearTyping(payload);
+    return;
+  }
   typingUsers.set(payload.user_id, {
     name: payload.sender_name || "Alguém",
     at: Date.now()
   });
   clearTimeout(typingPruneTimer);
-  typingPruneTimer = setTimeout(pruneTyping, 1200);
+  typingPruneTimer = setTimeout(pruneTyping, TYPING_PRUNE_INTERVAL_MS);
   renderTypingIndicator();
 }
 
-function broadcastTyping() {
+function stopTyping() {
+  clearTimeout(typingStopTimer);
+  typingStopTimer = 0;
+  if (!typingActive) return;
+  typingActive = false;
+  lastTypingSent = 0;
   if (!room?.id || !realtimeChannel) return;
-  const now = Date.now();
-  if (now - lastTypingSent < 900) return;
-  lastTypingSent = now;
   try {
     realtimeChannel.send({
       type: "broadcast",
-      event: "typing",
-      payload: { room_id: room.id, user_id: user.id, sender_name: user.name }
+      event: "typing-stop",
+      payload: { room_id: room.id, user_id: user.id }
     });
   } catch {}
+}
+
+function broadcastTyping(value = "") {
+  if (!String(value || "").trim()) {
+    stopTyping();
+    return;
+  }
+  if (!room?.id || !realtimeChannel) return;
+  const now = Date.now();
+  if (now - lastTypingSent >= TYPING_SEND_THROTTLE_MS) {
+    lastTypingSent = now;
+    typingActive = true;
+    try {
+      realtimeChannel.send({
+        type: "broadcast",
+        event: "typing",
+        payload: { room_id: room.id, user_id: user.id, sender_name: user.name }
+      });
+    } catch {}
+  }
+  // Se a pessoa parar de digitar, avisa o outro lado em menos de 1s.
+  clearTimeout(typingStopTimer);
+  typingStopTimer = setTimeout(stopTyping, TYPING_STOP_DELAY_MS);
 }
 
 function renderChat() {
@@ -1199,8 +1243,17 @@ function renderChat() {
 
 function appendChat(message) {
   if (!message?.client_id) return;
-  if (message.user_id !== user.id && metaHas(roomMeta.muted, message.user_id)) return;
-  if (chatRows.some((row) => row.client_id === message.client_id)) return;
+  if (message.user_id !== user.id) {
+    typingUsers.delete(message.user_id);
+  }
+  if (message.user_id !== user.id && metaHas(roomMeta.muted, message.user_id)) {
+    renderTypingIndicator();
+    return;
+  }
+  if (chatRows.some((row) => row.client_id === message.client_id)) {
+    renderTypingIndicator();
+    return;
+  }
   const previous = chatRows[chatRows.length - 1];
   const showIdentity = !previous || previous.user_id !== message.user_id;
   chatRows.push(message);
@@ -1585,6 +1638,7 @@ function mountRoom() {
     const input = qs("#party-chat-input");
     const text = input.value.trim();
     if (!text) return;
+    stopTyping();
     input.value = "";
     lastTypingValue = "";
     const optimistic = {
@@ -1628,9 +1682,11 @@ function mountRoom() {
     const value = String(event.target.value || "");
     if (value === lastTypingValue) return;
     lastTypingValue = value;
-    if (value.trim()) broadcastTyping();
+    if (value.trim()) broadcastTyping(value);
+    else stopTyping();
   });
   chatInput?.addEventListener("blur", () => {
+    stopTyping();
     lastTypingValue = "";
   });
 
@@ -1649,6 +1705,7 @@ function mountRoom() {
 function leaveRoomOnExit() {
   const currentRoom = room;
   if (!currentRoom?.id) return;
+  stopTyping();
   leaveVoice(false);
   try {
     realtimeChannel?.send({ type: "broadcast", event: "room-closed", payload: { sender_id: user.id } });
@@ -1747,6 +1804,9 @@ function connectRoomRealtime() {
     })
     .on("broadcast", { event: "typing" }, ({ payload }) => {
       if (payload?.room_id === room.id) markTyping(payload);
+    })
+    .on("broadcast", { event: "typing-stop" }, ({ payload }) => {
+      if (payload?.room_id === room.id) clearTyping(payload);
     })
     .on("broadcast", { event: "voice-join" }, ({ payload }) => {
       if (!payload?.user_id || String(payload.user_id) === String(user.id)) return;

@@ -49,6 +49,14 @@ const SHOWS_PLAYS = {
   }
 };
 
+// 321moviesfree serves the same server-rendered player as 123pelicula,
+// with its own host and signed HLS URLs.
+const SHOWS_321 = {
+  "banana-fish": {
+    1: "2gsJ6wbTPdquUGrTqTnxP-Banana-Fish"
+  }
+};
+
 // 123pelicula uses its own delivery host, but the same server-rendered player.
 const SHOWS_PELICULA = {
   "one-piece": {
@@ -360,6 +368,14 @@ module.exports = async function handler(req, res) {
                 hosts: ["https://video.playspelis.com"],
                 referer: "https://video.playspelis.com/",
                 keyPrefix: "plays"
+              })
+          : SHOWS_321[show]
+            ? await resolveHostedShow({
+                show, season, episode,
+                params: SHOWS_321,
+                hosts: ["https://ww20.321moviesfree.com"],
+                referer: "https://ww20.321moviesfree.com/",
+                keyPrefix: "321"
               })
           : SHOWS_PELICULA[show]
             ? await resolveHostedShow({
