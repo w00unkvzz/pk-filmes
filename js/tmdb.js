@@ -155,6 +155,23 @@ export async function getSeasonDetails(tvId, seasonNumber) {
   }
 }
 
+// Alguns provedores dividem a temporada 1 do TMDB em "T1/T2" no catálogo.
+// Se a temporada do catálogo não existir no TMDB, renumera a temporada 1 pelo
+// deslocamento de episódios. Assim os stills continuam únicos por episódio.
+export async function getSeasonDetailsWithOffset(tvId, seasonNumber, offset = 0) {
+  const direct = await getSeasonDetails(tvId, seasonNumber);
+  if (direct || !offset) return direct;
+  const base = await getSeasonDetails(tvId, 1);
+  if (!base) return null;
+  return {
+    ...base,
+    episodes: (base.episodes || []).map((episode) => ({
+      ...episode,
+      episode_number: Number(episode.episode_number) - offset
+    }))
+  };
+}
+
 export function yearOf(data, fallbackItem) {
   const date = data?.release_date || data?.first_air_date || "";
   const year = Number(String(date).slice(0, 4));

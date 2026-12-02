@@ -134,17 +134,40 @@ async function seriesStills(group) {
   if (!group || !group.items.length) return stills;
   const tvId = tmdbIdFromItem(group.items[0].item);
   if (!tvId) return stills;
-  const seasonNumbers = group.seasons.map((season) => season.number);
-  const results = await Promise.allSettled(seasonNumbers.map((number) => fetchSeasonDetails(tvId, number)));
+  const seasons = group.seasons || [];
+  const results = await Promise.allSettled(seasons.map((season) => fetchSeasonDetails(tvId, season.number)));
+  const missing = [];
   results.forEach((result, index) => {
-    if (result.status !== "fulfilled" || !result.value) return;
-    const seasonNumber = seasonNumbers[index];
+    if (result.status !== "fulfilled" || !result.value) {
+      missing.push(index);
+      return;
+    }
+    const seasonNumber = seasons[index].number;
     for (const episode of result.value.episodes || []) {
       if (episode?.still_path) {
         stills.set(`${seasonNumber}:${episode.episode_number}`, `${TMDB_IMAGE}${episode.still_path}`);
       }
     }
   });
+  if (!missing.length) return stills;
+  // Provedores podem dividir a temporada 1 do TMDB em T1/T2 no catálogo.
+  // Sem essa renumeração, a temporada extra fica sem still e repete o pôster.
+  const base = await fetchSeasonDetails(tvId, 1);
+  if (!base) return stills;
+  for (const index of missing) {
+    const season = seasons[index];
+    if (!season || season.number === 1) continue;
+    const offset = seasons
+      .slice(0, index)
+      .reduce((sum, entry) => sum + entry.episodes.length, 0);
+    for (const episode of base.episodes || []) {
+      const localEpisode = Number(episode.episode_number) - offset;
+      if (!(localEpisode >= 1)) continue;
+      if (episode?.still_path) {
+        stills.set(`${season.number}:${localEpisode}`, `${TMDB_IMAGE}${episode.still_path}`);
+      }
+    }
+  }
   return stills;
 }
 

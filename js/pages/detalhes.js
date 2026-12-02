@@ -9,7 +9,7 @@ import {
   toggleWatchlist, shareItem, openModal, closeModal
 } from "../ui.js";
 import {
-  getTitleDetails, getSeasonDetails, getLogo, tmdbIdFromItem, imageUrl,
+  getTitleDetails, getSeasonDetailsWithOffset, getLogo, tmdbIdFromItem, imageUrl,
   yearOf, runtimeOf, genresOf, synopsisOf, backdropOf, castOf
 } from "../tmdb.js";
 import { openWatchPartyModal } from "../watchparty.js";
@@ -146,9 +146,10 @@ function similarMarkup(show) {
 }
 
 function episodeRow(entry, show, tmdbEpisode, current) {
-  const still = tmdbEpisode?.still_path
+  const ownStill = entry.item.still ? imageUrl(entry.item.still, "w300") : "";
+  const still = ownStill || (tmdbEpisode?.still_path
     ? imageUrl(tmdbEpisode.still_path, "w300")
-    : entry.item.still || cardArt(show.backdrop || show.poster);
+    : cardArt(show.backdrop || show.poster));
   const name = tmdbEpisode?.name || entry.name || `Episódio ${entry.episode}`;
   const runtime = Number(tmdbEpisode?.runtime) || Number(entry.item.duration) || 0;
   const synopsis = tmdbEpisode?.overview || entry.item.synopsis || show.synopsis || "";
@@ -523,7 +524,10 @@ async function renderSeason(group, show, seasonNumber, tvId = null, currentId = 
   if (label) label.textContent = `Temporada ${seasonNumber}:`;
   root.innerHTML = season.episodes.map((entry) => episodeRow(entry, show, null, entry.item.id === currentId)).join("");
   const id = tvId || tmdbIdFromItem(group.first.item);
-  const tmdbSeason = await getSeasonDetails(id, seasonNumber);
+  const offset = group.seasons
+    .filter((entry) => entry.number < seasonNumber)
+    .reduce((sum, entry) => sum + entry.episodes.length, 0);
+  const tmdbSeason = await getSeasonDetailsWithOffset(id, seasonNumber, offset);
   if (!tmdbSeason || !root.isConnected || request !== seasonRequest) return;
   const byNumber = new Map((tmdbSeason.episodes || []).map((episode) => [episode.episode_number, episode]));
   root.innerHTML = season.episodes.map((entry) => episodeRow(entry, show, byNumber.get(entry.episode), entry.item.id === currentId)).join("");

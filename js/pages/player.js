@@ -4,7 +4,7 @@ import { byId, getSeriesGroup, normalizeStreamUrl } from "../data.js";
 import { getRoute, detailsPath, playerPath, replaceRoute } from "../router.js";
 import * as store from "../store.js";
 import { qs, escapeHTML, formatDuration, formatClock, toast, emptyState } from "../ui.js";
-import { getTitleDetails, getSeasonDetails, tmdbIdFromItem, imageUrl, yearOf, runtimeOf, ratingOf } from "../tmdb.js";
+import { getTitleDetails, getSeasonDetailsWithOffset, tmdbIdFromItem, imageUrl, yearOf, runtimeOf, ratingOf } from "../tmdb.js";
 import { saveWatchStats } from "../social.js";
 import { attachHls, detachHls, isHlsUrl } from "../hls.js";
 
@@ -767,7 +767,8 @@ function selectEpisode({ group, show, entry }) {
 }
 
 function episodeCard(entry, show, activeId, tmdbEpisode) {
-  const still = tmdbEpisode?.still_path ? imageUrl(tmdbEpisode.still_path, "w300") : show.poster;
+  const ownStill = entry.item.still ? imageUrl(entry.item.still, "w300") : "";
+  const still = ownStill || (tmdbEpisode?.still_path ? imageUrl(tmdbEpisode.still_path, "w300") : show.poster);
   const name = tmdbEpisode?.name || episodeName(entry);
   const rating = Number(tmdbEpisode?.vote_average) || 0;
   return `<button class="ep-card ${entry.item.id === activeId ? "active" : ""}" type="button" data-player-episode="${escapeHTML(entry.item.id)}" data-season="${entry.season}" data-episode="${entry.episode}">
@@ -796,7 +797,10 @@ function renderEpisodeStrip(group, show, seasonNumber, activeId) {
   updateCarouselDots(root);
   root.querySelector(`[data-player-episode="${activeId}"]`)?.scrollIntoView?.({ behavior: "smooth", block: "nearest", inline: "center" });
   const id = tmdbIdFromItem(group.first.item);
-  getSeasonDetails(id, season.number).then((tmdbSeason) => {
+  const offset = group.seasons
+    .filter((entry) => entry.number < season.number)
+    .reduce((sum, entry) => sum + entry.episodes.length, 0);
+  getSeasonDetailsWithOffset(id, season.number, offset).then((tmdbSeason) => {
     if (!tmdbSeason || !root.isConnected || request !== stripRequest) return;
     const byNumber = new Map((tmdbSeason.episodes || []).map((episode) => [episode.episode_number, episode]));
     root.innerHTML = season.episodes.map((entry) => episodeCard(entry, show, activeId, byNumber.get(entry.episode))).join("");
