@@ -202,6 +202,18 @@ function parseEpisodeTitle(title) {
   };
 }
 
+const GENERIC_EPISODE_NAME = /^(epis[oó]dio|episode)\s*0?\d+$/i;
+
+// O título do catálogo manda. O TMDB só completa quando o catálogo veio com
+// "Episódio N" ou sem nome — o que evita "Episódio 19" sobrescrever "Transição".
+export function episodeDisplayName(entry, tmdbName = "") {
+  const local = String(entry?.name && entry.name !== entry.item?.title ? entry.name : "").trim();
+  const remote = String(tmdbName || "").trim();
+  const localIsGeneric = !local || GENERIC_EPISODE_NAME.test(local);
+  if (localIsGeneric && remote) return remote;
+  return local || remote || `Episódio ${Number(entry?.episode) || 1}`;
+}
+
 const SERIES_GROUP_BY_ID = new Map();
 const SERIES_GROUP_LIST = [];
 

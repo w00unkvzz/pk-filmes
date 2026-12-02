@@ -1,6 +1,6 @@
 // Immersive player page: custom overlay controls, resume prompt, skip intro,
 // next episode and a season carousel matching the reference player.
-import { byId, getSeriesGroup, normalizeStreamUrl } from "../data.js";
+import { byId, getSeriesGroup, normalizeStreamUrl, episodeDisplayName } from "../data.js";
 import { getRoute, detailsPath, playerPath, replaceRoute } from "../router.js";
 import * as store from "../store.js";
 import { qs, escapeHTML, formatDuration, formatClock, toast, emptyState } from "../ui.js";
@@ -142,9 +142,8 @@ function isDirectVideo(url) {
   return !EMBED_HOST.test(url);
 }
 
-function episodeName(entry) {
-  const name = entry?.name && entry.name !== entry.item?.title ? entry.name : "";
-  return name || `Episódio ${entry?.episode ?? 1}`;
+function episodeName(entry, tmdbName = "") {
+  return episodeDisplayName(entry, tmdbName);
 }
 
 export function renderPlayer() {
@@ -769,7 +768,7 @@ function selectEpisode({ group, show, entry }) {
 function episodeCard(entry, show, activeId, tmdbEpisode) {
   const ownStill = entry.item.still ? imageUrl(entry.item.still, "w300") : "";
   const still = ownStill || (tmdbEpisode?.still_path ? imageUrl(tmdbEpisode.still_path, "w300") : show.poster);
-  const name = tmdbEpisode?.name || episodeName(entry);
+  const name = episodeName(entry, tmdbEpisode?.name);
   const rating = Number(tmdbEpisode?.vote_average) || 0;
   return `<button class="ep-card ${entry.item.id === activeId ? "active" : ""}" type="button" data-player-episode="${escapeHTML(entry.item.id)}" data-season="${entry.season}" data-episode="${entry.episode}">
     <div class="ep-thumb-wrapper">

@@ -1,7 +1,7 @@
 // Página de detalhes no formato do preview modal da Netflix:
 // backdrop full-screen, logo, play/lista, metadados, elenco/gêneros,
 // episódios e títulos semelhantes. O play só existe aqui dentro.
-import { byId, getSeriesGroup, catalogTitles } from "../data.js";
+import { byId, getSeriesGroup, catalogTitles, episodeDisplayName } from "../data.js";
 import { getRoute, playerPath, navigate } from "../router.js";
 import * as store from "../store.js";
 import {
@@ -150,7 +150,7 @@ function episodeRow(entry, show, tmdbEpisode, current) {
   const still = ownStill || (tmdbEpisode?.still_path
     ? imageUrl(tmdbEpisode.still_path, "w300")
     : cardArt(show.backdrop || show.poster));
-  const name = tmdbEpisode?.name || entry.name || `Episódio ${entry.episode}`;
+  const name = episodeDisplayName(entry, tmdbEpisode?.name);
   const runtime = Number(tmdbEpisode?.runtime) || Number(entry.item.duration) || 0;
   const synopsis = tmdbEpisode?.overview || entry.item.synopsis || show.synopsis || "";
   return `<div class="nf-episode ${current ? "current" : ""}" role="link" tabindex="0" data-href="${escapeHTML(playerPath(entry.item))}" aria-label="Assistir ${escapeHTML(name)}">
