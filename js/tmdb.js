@@ -8,6 +8,13 @@ const IMAGE = "https://image.tmdb.org/t/p";
 const memory = new Map();
 
 export function tmdbIdFromItem(item) {
+  // Catálogo novo carrega o ID explícito do TMDB. O fallback antigo (números
+  // no slug) continua valendo para itens legados.
+  const explicit = item?.tmdbId || item?.tmdb_id || item?.tmdb;
+  if (explicit) {
+    const digits = String(explicit).replace(/\D/g, "");
+    if (digits) return digits;
+  }
   if (!item?.id) return "";
   const matches = String(item.id).match(/(?:^|-)(\d{3,})(?=-|$)/g) || [];
   const nums = matches.map((entry) => entry.replace(/^-/, "")).filter(Boolean);

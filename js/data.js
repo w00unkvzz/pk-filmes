@@ -83,6 +83,7 @@ function normalizeCatalogItem(raw, index) {
     genres,
     rating: Number(raw.nota ?? raw.rating ?? 0),
     imdb: String(raw.imdb || "").trim(),
+    tmdbId: String(raw.tmdb_id || raw.tmdbId || raw.tmdb || "").trim(),
     duration: Number(raw.duracao ?? raw.duration ?? 0),
     age: String(raw.idade ?? raw.age ?? "L"),
     synopsis: String(raw.sinopse || raw.synopsis || raw.description || "Sinopse em preparação."),
@@ -106,7 +107,7 @@ function normalizeCatalogItem(raw, index) {
   };
 }
 
-const CACHE_KEY = "w00filmes.catalog_cache_v9";
+const CACHE_KEY = "w00filmes.catalog_cache_v10";
 const CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
 function readCache() {

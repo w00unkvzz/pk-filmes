@@ -681,26 +681,64 @@ async function trackVoicePresence() {
   }
 }
 
+function micErrorMessage(error) {
+  switch (error?.name) {
+    case "NotAllowedError":
+    case "SecurityError":
+      return "Permissão de microfone bloqueada. Abra o cadeado da barra de endereço, permita o microfone e tente de novo.";
+    case "NotFoundError":
+      return "Nenhum microfone encontrado neste aparelho.";
+    case "NotReadableError":
+      return "O microfone está ocupado por outro app. Feche o outro app e tente de novo.";
+    case "AbortError":
+      return "A captura de áudio foi interrompida. Tente de novo.";
+    default:
+      return `Não foi possível acessar o microfone${error?.name ? ` (${error.name})` : ""}.`;
+  }
+}
+
+async function requestMicStream() {
+  const preferred = {
+    audio: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true
+    },
+    video: false
+  };
+  try {
+    return await navigator.mediaDevices.getUserMedia(preferred);
+  } catch (error) {
+    // Alguns Android recusam os constraints de processamento, mas aceitam
+    // áudio puro. Só repete quando o erro permite uma segunda tentativa.
+    if (!["OverconstrainedError", "NotFoundError", "NotReadableError", "TypeError"].includes(error?.name)) throw error;
+    return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+  }
+}
+
 async function joinVoice() {
   if (voice.joined) return;
   if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined") {
     toast("Seu navegador não suporta chamada de voz.", "error", "Call");
     return;
   }
+
+  let stream;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true
-      },
-      video: false
-    });
-    voice.stream = stream;
-    voice.joined = true;
-    voice.muted = false;
-    voice.participants.set(String(user.id), selfVoiceParticipant());
-    startVoiceAnalyser(stream, user.id);
+    stream = await requestMicStream();
+  } catch (error) {
+    console.warn("[party] microfone:", error);
+    toast(micErrorMessage(error), "error", "Microfone");
+    return;
+  }
+
+  voice.stream = stream;
+  voice.joined = true;
+  voice.muted = false;
+  voice.participants.set(String(user.id), selfVoiceParticipant());
+  startVoiceAnalyser(stream, user.id);
+
+  try {
     await trackVoicePresence();
     sendVoice("voice-join", selfVoiceParticipant());
     for (const entry of presenceEntries()) {
@@ -716,7 +754,10 @@ async function joinVoice() {
     updateVoiceButton();
     toast("Você entrou na call.", "success", "Voz");
   } catch (error) {
-    toast("Não foi possível acessar o microfone.", "error", "Call");
+    console.warn("[party] sincronização da call:", error);
+    renderVoiceStrip();
+    updateVoiceButton();
+    toast("Microfone ativo, mas a call não sincronizou. Tente sair e entrar de novo.", "error", "Call");
   }
 }
 

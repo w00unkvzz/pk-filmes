@@ -75,7 +75,9 @@
 .profile-panel .tabs { padding: 0 8px; }
 .profile-panel-body { padding: 16px; }
 .profile-tab-panel { display: none; }
-.profile-tab-panel.active { display: block; animation: fadeUp .25s var(--ease); }
+.profile-tab-panel.active { display: block; min-height: 220px; animation: fadeUp .25s var(--ease); }
+.profile-tab-panel > .empty-state { min-height: 220px; margin: 0; }
+.poster-added { position: absolute; top: 8px; left: 8px; z-index: 3; padding: 4px 7px; border-radius: 999px; background: rgba(0,0,0,.72); border: 1px solid rgba(255,255,255,.18); color: #fff; font-size: 9px; font-weight: 800; line-height: 1; letter-spacing: .03em; backdrop-filter: blur(8px); pointer-events: none; }
 .friend-mini { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
 .friend-mini + .friend-mini { border-top: 1px solid var(--line); }
 .friend-mini .grow { min-width: 0; }
@@ -331,7 +333,7 @@ input[type="checkbox"] { accent-color: var(--accent-bright); width: 16px; height
 .party-action.is-muted { color: #fca5a5; }
 .chat-msg-avatar, .chat-name { padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; text-align: left; }
 .chat-msg-avatar { flex: 0 0 auto; display: inline-flex; }
-.chat-name { display: block; }
+.chat-name { display: block; font-size: 9.5px; font-weight: 700; line-height: 1.2; }
 .chat-msg-avatar:hover, .chat-name:hover { color: #fff; }
 .party-person { cursor: pointer; }
 .party-person > i.party-muted-icon { top: -2px; right: -2px; bottom: auto; color: #f87171; }

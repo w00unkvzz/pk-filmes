@@ -5,8 +5,23 @@ import { qs, posterCard, emptyState } from "../ui.js";
 const PAGE_SIZE = 48;
 let visible = PAGE_SIZE;
 
+function addedDate(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC"
+  }).format(date);
+}
+
 function gridMarkup(items) {
-  return items.map((item) => posterCard(item)).join("");
+  return items.map((item) => posterCard(item, {
+    added: addedDate(item.addedAt),
+    eager: true
+  })).join("");
 }
 
 export function renderCartaz() {

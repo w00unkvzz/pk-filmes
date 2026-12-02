@@ -5,6 +5,7 @@
   "description": "w00filmes — streaming, amigos e sessões sincronizadas",
   "scripts": {
     "dev": "node serve.js",
-    "start": "node serve.js"
+    "start": "node serve.js",
+    "covers": "python3 scripts/normalize-covers.py"
   }
 }

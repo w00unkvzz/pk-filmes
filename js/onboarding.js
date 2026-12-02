@@ -390,7 +390,7 @@ function editorMarkup(user) {
         ${onboarding ? "" : '<button class="ps-back" data-ps-back type="button" aria-label="Voltar"><i class="fa-solid fa-arrow-left"></i> Voltar</button>'}
         <div class="ps-kicker">${onboarding ? "primeiro acesso" : "editar perfil"}</div>
         <h1 class="ps-title">${onboarding ? "Crie seu perfil" : "Editar perfil"}</h1>
-        <p class="ps-subtitle">${onboarding ? "Adicione uma foto ou GIF e escolha como você quer aparecer." : "Atualize sua foto, GIF ou nome do perfil."}</p>
+        <p class="ps-subtitle">${onboarding ? "Adicione uma foto ou GIF e escolha como você quer aparecer." : "Atualize sua foto, GIF, nome e bio do perfil."}</p>
       </div>
       <div class="ps-editor-card">
         <button class="ps-photo-picker" data-ps-photo type="button" aria-label="Alterar foto ou GIF">
@@ -402,6 +402,11 @@ function editorMarkup(user) {
           <span class="ps-label">Nome do perfil</span>
           <input class="ps-input" id="ps-name" maxlength="30" autocomplete="nickname" value="${esc(user.name === DEFAULT_USER.name ? "" : user.name)}" placeholder="Como você quer ser chamado?">
         </label>
+        <label class="ps-field" for="ps-bio">
+          <span class="ps-label">Bio</span>
+          <textarea class="ps-input ps-textarea" id="ps-bio" maxlength="160" rows="3" placeholder="Fale um pouco sobre você...">${esc(user.bio === "Explorando o catálogo." ? "" : user.bio || "")}</textarea>
+        </label>
+        <p class="ps-hint">Bio opcional · até 160 caracteres · aparece no seu perfil</p>
         <p class="ps-hint">JPG, PNG, WEBP ou GIF · até 10 MB</p>
         <p class="ps-msg" data-ps-msg></p>
         <div class="ps-actions">
@@ -499,6 +504,7 @@ function bindStudio(root, user) {
   root.querySelector("[data-ps-save]")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
     const name = String(nameInput?.value || "").trim();
+    const bio = String(root.querySelector("#ps-bio")?.value || "").trim();
     if (name.length < 2) {
       studioMessage(root, "O nome do perfil precisa ter pelo menos 2 caracteres.");
       nameInput?.focus();
@@ -525,7 +531,7 @@ function bindStudio(root, user) {
               name,
               email: current.email,
               avatar_url: current.avatar_url || "",
-              bio: current.bio,
+              bio: bio || "Explorando o catálogo.",
               favoriteGenre: current.favoriteGenre,
               joined: current.joined
             }
@@ -547,7 +553,7 @@ function bindStudio(root, user) {
       const patch = {
         name,
         avatar_url: avatarUrl,
-        bio: current.bio || "Explorando o catálogo.",
+        bio: bio || "Explorando o catálogo.",
         favoriteGenre: current.favoriteGenre || "Ficção"
       };
 

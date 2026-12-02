@@ -562,24 +562,34 @@
 }
 
 /* Public profile card (friends, chat and party) */
-.user-profile-modal { max-width: 540px; }
-.up-head { display: flex; align-items: center; gap: 16px; padding: 4px 2px 0; }
-.up-avatar .avatar { width: 86px; height: 86px; font-size: 24px; box-shadow: 0 0 0 4px rgba(255,255,255,.06); }
-.up-identity { min-width: 0; }
-.up-identity h2 { margin: 0; font-size: 24px; line-height: 1.1; }
-.up-handle { display: block; margin-top: 4px; color: var(--muted-2); font-size: 12px; }
-.up-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
-.up-bio { margin: 16px 2px 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
-.up-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
-.up-stat { padding: 12px 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.025); text-align: center; }
-.up-stat strong { display: block; font-family: var(--font-display); font-size: 18px; line-height: 1; }
-.up-stat span { display: block; margin-top: 5px; color: var(--muted-2); font-size: 8px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-.up-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.up-hint { margin: 12px 2px 0; color: var(--muted-2); font-size: 11px; line-height: 1.45; }
+.user-profile-modal {
+  position: relative;
+  max-width: 460px;
+  padding: 28px 22px 22px;
+}
+.user-profile-modal .modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  margin: 0;
+}
+.up-head { display: flex; flex-direction: column; align-items: center; gap: 13px; padding: 4px 0 0; text-align: center; }
+.up-avatar .avatar { width: 96px; height: 96px; font-size: 26px; box-shadow: 0 0 0 4px rgba(255,255,255,.06); }
+.up-identity { min-width: 0; width: 100%; }
+.up-identity h2 { margin: 0; font-size: 25px; line-height: 1.1; }
+.up-handle { display: block; margin-top: 5px; color: var(--muted-2); font-size: 12px; }
+.up-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
+.up-bio { max-width: 360px; margin: 18px auto 0; color: var(--muted); font-size: 13px; line-height: 1.6; text-align: center; }
+.up-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 20px; }
+.up-stat { padding: 14px 10px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.025); text-align: center; }
+.up-stat strong { display: block; font-family: var(--font-display); font-size: 19px; line-height: 1; }
+.up-stat span { display: block; margin-top: 6px; color: var(--muted-2); font-size: 8px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.up-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+.up-actions .btn { justify-content: center; width: 100%; }
+.up-hint { margin: 12px 2px 0; color: var(--muted-2); font-size: 11px; line-height: 1.45; text-align: center; }
 @media (max-width: 520px) {
-  .up-head { align-items: flex-start; gap: 12px; }
-  .up-avatar .avatar { width: 68px; height: 68px; font-size: 20px; }
-  .up-identity h2 { font-size: 20px; }
-  .up-stats { grid-template-columns: repeat(2, 1fr); }
+  .user-profile-modal { padding: 24px 18px 18px; }
+  .up-avatar .avatar { width: 82px; height: 82px; font-size: 22px; }
+  .up-identity h2 { font-size: 22px; }
 }
 .friend-mini[data-profile-user], .user-card[data-profile-user] { cursor: pointer; }

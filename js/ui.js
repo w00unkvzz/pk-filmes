@@ -241,7 +241,7 @@ export function closeModal() {
 }
 
 /* Cards and rows */
-export function posterImage(item, variant = "poster") {
+export function posterImage(item, variant = "poster", options = {}) {
   const source = variant === "backdrop" ? (item?.backdrop || item?.poster) : item?.poster;
   if (!source) return "";
   // Cards de linha usam o backdrop em 16:9, como o catálogo do Netflix.
@@ -249,7 +249,9 @@ export function posterImage(item, variant = "poster") {
   const width = variant === "backdrop" ? "w780" : "w342";
   const src = String(source)
     .replace(/\/t\/p\/(w\d+|original)\//, `/t/p/${width}/`);
-  return `<img class="poster-img" src="${escapeHTML(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+  const loading = options.eager ? "eager" : "lazy";
+  const priority = options.eager ? ' fetchpriority="high"' : "";
+  return `<img class="poster-img" src="${escapeHTML(src)}" alt="" loading="${loading}" decoding="async"${priority} referrerpolicy="no-referrer">`;
 }
 
 function cardMeta(item) {
@@ -267,10 +269,12 @@ export function posterCard(item, options = {}) {
   const variant = options.variant || "poster";
   const art = variant === "backdrop" ? (item.backdrop || item.poster) : item.poster;
   const titleEsc = item.titleEsc ?? escapeHTML(item.title);
+  const added = options.added ? `<span class="poster-added">${escapeHTML(String(options.added))}</span>` : "";
   return `<article class="title-card ${variant === "backdrop" ? "is-landscape" : ""}" data-open-details="${escapeHTML(item.id)}" tabindex="0" aria-label="${titleEsc}">
     <div class="poster-wrap">
       <div class="poster ${art ? "has-image" : ""}" style="--c1:${item.colors?.[0] || "#1c0f0a"};--c2:${item.colors?.[1] || "#b34724"}">
-        ${posterImage(item, variant)}
+        ${posterImage(item, variant, { eager: options.eager })}
+        ${added}
         <div class="poster-ring"></div>
         <span class="poster-title ${item.title.length > 18 ? "small" : ""}">${titleEsc}</span>
       </div>
