@@ -39,6 +39,10 @@ let lobbyChannel = null;
 let heartbeat = null;
 let chatRows = [];
 let members = [];
+let knownMemberIds = new Set();
+let membersSeeded = false;
+let activePartyTab = "chat";
+let partyViewportFrame = 0;
 let room = null;
 let movie = null;
 let isHost = false;
@@ -287,7 +291,13 @@ function cleanupParty() {
   roomRequest += 1;
   lobbyRequest += 1;
   membersRequest += 1;
-  document.body.classList.remove("party-theater");
+  document.body.classList.remove("party-theater", "party-chatting");
+  document.documentElement.style.removeProperty("--party-viewport-h");
+  cancelAnimationFrame(partyViewportFrame);
+  partyViewportFrame = 0;
+  activePartyTab = "chat";
+  knownMemberIds.clear();
+  membersSeeded = false;
   destroyPartyVideo();
   clearInterval(heartbeat);
   heartbeat = null;
@@ -552,10 +562,18 @@ async function openRoom(code) {
     movie = movieForRoom(room);
     isHost = room.host === user.id;
     members = (await roomMembers(room.id)).filter((member) => !metaHas(roomMeta.banned, member.user_id));
+    knownMemberIds = new Set(members.map((member) => String(member.user_id)));
+    membersSeeded = true;
     if (!stillActive()) return;
     const messages = await loadMessages(room.id);
     if (!stillActive()) return;
     chatRows = messages;
+    chatRows.push({
+      client_id: `system-self-${room.id}-${user.id}-${Date.now()}`,
+      kind: "system",
+      body: "Você entrou na sala.",
+      created_at: new Date().toISOString()
+    });
     renderRoom();
     mountRoom();
   } catch (error) {
@@ -940,6 +958,7 @@ function syncVoiceFromPresence() {
 }
 
 function renderRoom() {
+  document.body.classList.remove("party-chatting");
   const participants = members.map((member) => ({
     ...member,
     online: member.user_id === user.id,
@@ -1025,17 +1044,28 @@ function renderRoom() {
         </div>
       </div>
 
-      <aside class="party-chat glass">
-        <div class="party-chat-head">
-          <div class="party-chat-title"><h3><i class="fa-solid fa-comments"></i> Chat</h3><span id="party-online-count">${online} online</span></div>
-          <div class="party-chat-people" id="party-participants"></div>
-          <div class="party-voice-strip" id="party-voice-strip"></div>
+      <aside class="party-chat party-side glass" aria-label="Chat e pessoas da sala">
+        <div class="party-side-tabs" role="tablist" aria-label="Chat e pessoas">
+          <button class="party-tab ${activePartyTab === "chat" ? "is-active" : ""}" id="party-tab-chat" data-party-tab="chat" type="button" role="tab" aria-selected="${activePartyTab === "chat"}" aria-controls="party-panel-chat" tabindex="${activePartyTab === "chat" ? "0" : "-1"}">
+            <i class="fa-solid fa-comments" aria-hidden="true"></i><span>Chat</span>
+          </button>
+          <button class="party-tab ${activePartyTab === "people" ? "is-active" : ""}" id="party-tab-people" data-party-tab="people" type="button" role="tab" aria-selected="${activePartyTab === "people"}" aria-controls="party-panel-people" tabindex="${activePartyTab === "people" ? "0" : "-1"}">
+            <i class="fa-solid fa-users" aria-hidden="true"></i><span>Pessoas</span><span class="party-tab-count" id="party-people-count">${participants.length}</span>
+          </button>
+          <span class="party-side-online" id="party-online-count">${online} online</span>
         </div>
-        <div class="party-chat-log" id="party-chat-log"></div>
-        <form class="party-chat-form" id="party-chat-form">
-          <input id="party-chat-input" maxlength="1000" placeholder="Escreva uma mensagem..." autocomplete="off" aria-label="Mensagem do chat">
-          <button type="submit" aria-label="Enviar mensagem"><i class="fa-solid fa-paper-plane"></i></button>
-        </form>
+        <section class="party-panel ${activePartyTab === "chat" ? "is-active" : ""}" id="party-panel-chat" data-party-panel="chat" role="tabpanel" aria-labelledby="party-tab-chat" ${activePartyTab === "chat" ? "" : "hidden"}>
+          <div class="party-chat-log" id="party-chat-log"></div>
+          <form class="party-chat-form" id="party-chat-form">
+            <input id="party-chat-input" maxlength="1000" placeholder="Escreva uma mensagem..." autocomplete="off" enterkeyhint="send" aria-label="Mensagem do chat">
+            <button type="submit" aria-label="Enviar mensagem"><i class="fa-solid fa-paper-plane"></i></button>
+          </form>
+        </section>
+        <section class="party-panel ${activePartyTab === "people" ? "is-active" : ""}" id="party-panel-people" data-party-panel="people" role="tabpanel" aria-labelledby="party-tab-people" ${activePartyTab === "people" ? "" : "hidden"}>
+          <div class="party-people-head"><span>Quem está aqui</span><span id="party-people-note">${participants.length} na sala</span></div>
+          <div class="party-voice-strip" id="party-voice-strip"></div>
+          <div class="party-people-list" id="party-participants"></div>
+        </section>
       </aside>
     </section>`;
 
@@ -1064,7 +1094,24 @@ async function refreshMembers(onlineIds = new Set()) {
     // Presence only decides the online dot; merging it back into membership
     // resurrects people whose leave has already been committed.
     if (!Array.isArray(next) || !next.length) return;
-    members = next.filter((member) => !metaHas(roomMeta.banned, member.user_id));
+    const cleanMembers = next.filter((member) => !metaHas(roomMeta.banned, member.user_id));
+    if (!membersSeeded) {
+      knownMemberIds = new Set(cleanMembers.map((member) => String(member.user_id)));
+      membersSeeded = true;
+    } else {
+      const currentIds = new Set(cleanMembers.map((member) => String(member.user_id)));
+      cleanMembers.forEach((member) => {
+        const id = String(member.user_id);
+        if (id === String(user.id) || knownMemberIds.has(id)) return;
+        knownMemberIds.add(id);
+        appendSystemMessage(
+          `${member.name || "Alguém"} entrou na sala.`,
+          `system-join-${roomId}-${id}-${Date.now()}`
+        );
+      });
+      knownMemberIds = currentIds;
+    }
+    members = cleanMembers;
     renderParticipants(onlineIds);
   } catch (error) {
     console.warn("[party] membros:", error.message);
@@ -1078,6 +1125,65 @@ function syncPresenceMembers() {
   refreshMembers(onlineIds);
 }
 
+function setPartyTab(tab = "chat") {
+  activePartyTab = tab === "people" ? "people" : "chat";
+  qsa("[data-party-tab]").forEach((button) => {
+    const active = button.dataset.partyTab === activePartyTab;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", String(active));
+    button.tabIndex = active ? 0 : -1;
+    if (active) button.classList.remove("has-unread");
+  });
+  qsa("[data-party-panel]").forEach((panel) => {
+    const active = panel.dataset.partyPanel === activePartyTab;
+    panel.classList.toggle("is-active", active);
+    panel.hidden = !active;
+  });
+  if (activePartyTab === "chat") {
+    const log = qs("#party-chat-log");
+    if (log) log.scrollTop = log.scrollHeight;
+  } else {
+    document.body.classList.remove("party-chatting");
+    qs("#party-chat-input")?.blur();
+  }
+}
+
+function syncPartyViewport() {
+  if (document.body.dataset.page !== "pkparty") return;
+  cancelAnimationFrame(partyViewportFrame);
+  partyViewportFrame = requestAnimationFrame(() => {
+    const height = Math.round(window.visualViewport?.height || window.innerHeight);
+    document.documentElement.style.setProperty("--party-viewport-h", `${height}px`);
+  });
+}
+
+function bindPartyViewport() {
+  if (window.__w00PartyViewportBound) {
+    syncPartyViewport();
+    return;
+  }
+  window.__w00PartyViewportBound = true;
+  const update = () => syncPartyViewport();
+  window.visualViewport?.addEventListener("resize", update);
+  window.visualViewport?.addEventListener("scroll", update);
+  window.addEventListener("resize", update);
+  syncPartyViewport();
+}
+
+function announcePresenceJoin(payload = {}) {
+  if (!membersSeeded) return;
+  const joined = payload.joinedPresences || payload.newPresences || [];
+  joined.forEach((entry) => {
+    const id = String(entry?.user_id || "");
+    if (!id || id === String(user.id) || knownMemberIds.has(id)) return;
+    knownMemberIds.add(id);
+    appendSystemMessage(
+      `${entry.name || "Alguém"} entrou na sala.`,
+      `system-join-${room?.id || "room"}-${id}-${Date.now()}`
+    );
+  });
+}
+
 function handlePresenceLeave(payload = {}) {
   const leftIds = new Set(
     (payload.leftPresences || [])
@@ -1088,6 +1194,7 @@ function handlePresenceLeave(payload = {}) {
   if (leftIds.size) {
     members = members.filter((member) => !leftIds.has(member.user_id));
     leftIds.forEach((id) => {
+      knownMemberIds.delete(String(id));
       typingUsers.delete(id);
       removeVoicePeer(id);
     });
@@ -1100,22 +1207,46 @@ function handlePresenceLeave(payload = {}) {
 }
 
 function renderParticipants(onlineIds = new Set()) {
-  const list = qs("#party-participants");
-  if (!list) return;
   const all = members.map((member) => ({
     ...member,
     online: member.user_id === user.id || onlineIds.has(member.user_id)
   }));
   all.sort((a, b) => Number(b.is_host) - Number(a.is_host));
-  list.innerHTML = all.map((person) => `<span class="party-person ${person.is_host ? "is-host" : ""}${voice.speaking.has(String(person.user_id)) ? " is-speaking" : ""}" data-party-profile="${escapeHTML(person.user_id)}" role="button" tabindex="0" title="${escapeHTML(person.name)}${person.is_host ? " · anfitrião" : person.online ? " · online" : " · offline"}">${avatar({ name: person.name, avatar_url: person.avatar_url }, "xs")}${person.is_host ? '<i class="fa-solid fa-crown"></i>' : ""}${metaHas(roomMeta.muted, person.user_id) ? '<i class="fa-solid fa-microphone-slash party-muted-icon" title="silenciado no chat"></i>' : ""}</span>`).join("");
+  const list = qs("#party-participants");
+  if (list) {
+    list.innerHTML = all.map((person) => {
+      const id = String(person.user_id);
+      const speaking = voice.speaking.has(id);
+      const muted = metaHas(roomMeta.muted, person.user_id);
+      const name = id === String(user.id) ? "Você" : (person.name || "Convidado");
+      const status = [
+        person.is_host ? "Anfitrião" : person.online ? "Online" : "Offline",
+        muted ? "silenciado no chat" : "",
+        speaking ? "falando" : ""
+      ].filter(Boolean).join(" · ");
+      const label = `${name} · ${status}`;
+      return `<button class="party-member${person.is_host ? " is-host" : ""}${person.online ? " is-online" : " is-offline"}${speaking ? " is-speaking" : ""}" data-party-profile="${escapeHTML(id)}" type="button" aria-label="${escapeHTML(label)}" title="${escapeHTML(label)}">
+        <span class="party-member-avatar">${avatar({ name: person.name, avatar_url: person.avatar_url }, "xs")}<span class="party-member-dot" aria-hidden="true"></span></span>
+        <span class="party-member-body"><strong>${escapeHTML(name)}${person.is_host ? '<i class="fa-solid fa-crown" aria-label="Anfitrião"></i>' : ""}</strong><span>${escapeHTML(status)}</span></span>
+        ${muted ? '<i class="fa-solid fa-comment-slash party-member-muted" aria-label="Silenciado no chat"></i>' : ""}
+      </button>`;
+    }).join("");
+  }
   const online = all.filter((person) => person.online).length;
   const count = qs("#party-member-count");
   if (count) count.innerHTML = `<i class="fa-solid fa-users"></i> ${all.length}`;
   const onlineCount = qs("#party-online-count");
   if (onlineCount) onlineCount.textContent = `${online} online`;
+  const peopleCount = qs("#party-people-count");
+  if (peopleCount) peopleCount.textContent = all.length;
+  const peopleNote = qs("#party-people-note");
+  if (peopleNote) peopleNote.textContent = `${all.length} na sala`;
 }
 
 function chatMessageMarkup(message, showIdentity = true) {
+  if (message.kind === "system") {
+    return `<div class="chat-msg system" role="status"><p><i class="fa-solid fa-arrow-right-to-bracket" aria-hidden="true"></i>${escapeHTML(message.body || "")}</p></div>`;
+  }
   const self = message.user_id === user.id;
   const identity = showIdentity
     ? `<button class="chat-msg-avatar" data-profile-user="${escapeHTML(message.user_id)}" type="button" aria-label="Ver perfil de ${escapeHTML(message.sender_name || "Convidado")}">${avatar({ name: message.sender_name || "Convidado", avatar_url: message.sender_avatar || "" }, "xs")}</button>`
@@ -1241,12 +1372,24 @@ function renderChat() {
   renderTypingIndicator();
 }
 
+function appendSystemMessage(body, clientId = "") {
+  const text = String(body || "").trim();
+  if (!text) return;
+  appendChat({
+    client_id: clientId || `system-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    kind: "system",
+    body: text,
+    created_at: new Date().toISOString()
+  });
+}
+
 function appendChat(message) {
   if (!message?.client_id) return;
-  if (message.user_id !== user.id) {
+  const isSelf = Boolean(message.user_id && message.user_id === user.id);
+  if (message.user_id && !isSelf) {
     typingUsers.delete(message.user_id);
   }
-  if (message.user_id !== user.id && metaHas(roomMeta.muted, message.user_id)) {
+  if (message.user_id && !isSelf && metaHas(roomMeta.muted, message.user_id)) {
     renderTypingIndicator();
     return;
   }
@@ -1262,6 +1405,9 @@ function appendChat(message) {
   log.insertAdjacentHTML("beforeend", chatMessageMarkup(message, showIdentity));
   renderTypingIndicator();
   log.scrollTop = log.scrollHeight;
+  if (!isSelf && activePartyTab !== "chat") {
+    qs('[data-party-tab="chat"]')?.classList.add("has-unread");
+  }
 }
 
 function roomShareUrl() {
@@ -1433,6 +1579,7 @@ async function kickMember(userId) {
       name: person.name || "Convidado"
     });
     members = members.filter((member) => String(member.user_id) !== String(userId));
+    knownMemberIds.delete(String(userId));
     removeVoicePeer(userId);
     renderParticipants(currentPresenceIds());
     renderVoiceStrip();
@@ -1583,8 +1730,27 @@ function openRoomControls() {
 }
 
 function mountRoom() {
+  bindPartyViewport();
+  setPartyTab(activePartyTab);
   renderParticipants();
   renderChat();
+
+  qsa("[data-party-tab]").forEach((button, index, buttons) => {
+    button.addEventListener("click", () => setPartyTab(button.dataset.partyTab));
+    button.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const step = event.key === "ArrowRight" ? 1 : -1;
+      const next = buttons[(index + step + buttons.length) % buttons.length];
+      setPartyTab(next.dataset.partyTab);
+      next.focus();
+    });
+  });
+
+  qs("#party-stage")?.addEventListener("pointerdown", () => {
+    const input = qs("#party-chat-input");
+    if (input && document.activeElement === input) input.blur();
+  });
 
   qs("[data-party-next]")?.addEventListener("click", goToNextEpisode);
   qs("[data-copy-room-link]")?.addEventListener("click", () => copyText(roomShareUrl(), "Link da sala copiado."));
@@ -1677,6 +1843,9 @@ function mountRoom() {
     // O teclado móvel pode disparar `input` ao abrir sem o usuário digitar.
     // Guarda o valor atual para ignorar esse evento e só anunciar mudança real.
     lastTypingValue = chatInput.value;
+    document.body.classList.add("party-chatting");
+    syncPartyViewport();
+    setTimeout(syncPartyViewport, 140);
   });
   chatInput?.addEventListener("input", (event) => {
     const value = String(event.target.value || "");
@@ -1688,6 +1857,9 @@ function mountRoom() {
   chatInput?.addEventListener("blur", () => {
     stopTyping();
     lastTypingValue = "";
+    document.body.classList.remove("party-chatting");
+    syncPartyViewport();
+    setTimeout(syncPartyViewport, 140);
   });
 
   if (!window.__w00PartyKeyBound) {
@@ -1891,6 +2063,7 @@ function connectRoomRealtime() {
         return;
       }
       members = members.filter((member) => String(member.user_id) !== String(payload.user_id));
+      knownMemberIds.delete(String(payload.user_id));
       removeVoicePeer(payload.user_id);
       renderParticipants(currentPresenceIds());
       renderVoiceStrip();
@@ -1910,7 +2083,10 @@ function connectRoomRealtime() {
       updateChatMutedState();
     })
     .on("presence", { event: "sync" }, syncPresenceMembers)
-    .on("presence", { event: "join" }, syncPresenceMembers)
+    .on("presence", { event: "join" }, (payload) => {
+      announcePresenceJoin(payload);
+      syncPresenceMembers();
+    })
     .on("presence", { event: "leave" }, handlePresenceLeave)
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "room_messages", filter: `room_id=eq.${room.id}` }, ({ new: message }) => {
       appendChat(message);
