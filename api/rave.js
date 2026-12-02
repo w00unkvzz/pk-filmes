@@ -132,6 +132,9 @@ async function fetchSeasonDetails(tvId, seasonNumber) {
 async function seriesStills(group) {
   const stills = new Map();
   if (!group || !group.items.length) return stills;
+  // Catálogos enriquecidos já trazem still por episódio; evita 23 chamadas
+  // ao TMDB só para montar a página do Rave do One Piece.
+  if (group.items.every((entry) => entry.item.still)) return stills;
   const tvId = tmdbIdFromItem(group.items[0].item);
   if (!tvId) return stills;
   const seasons = group.seasons || [];
@@ -203,8 +206,19 @@ function episodeListMarkup(item, group, stills = new Map()) {
 
   const currentSeasonData = group.seasons.find((season) => season.number === currentSeason);
   const count = currentSeasonData?.episodes.length || 0;
-  const options = group.seasons.map((season) => `<button class="nf-season-option ${season.number === currentSeason ? "active" : ""}" type="button" role="option" data-season="${season.number}" aria-selected="${season.number === currentSeason}"><span>Temporada ${season.number}</span>${checkIcon}</button>`).join("");
-  const panels = group.seasons.map((season) => `<div class="rave-season-panel" data-season="${season.number}"${season.number === currentSeason ? "" : " hidden"}>
+  // Séries muito longas (One Piece, 1.180 episódios) não podem despejar todas
+  // as temporadas no HTML. Nesse modo o seletor navega para o primeiro episódio
+  // da temporada escolhida em vez de esconder painéis que nem foram renderizados.
+  const compact = group.items.length > 400;
+  const options = group.seasons.map((season) => {
+    const first = season.episodes[0];
+    const href = compact && season.number !== currentSeason
+      ? ` data-href="/rave/${encodeURIComponent(first.item.id)}"`
+      : "";
+    return `<button class="nf-season-option ${season.number === currentSeason ? "active" : ""}" type="button" role="option" data-season="${season.number}" aria-selected="${season.number === currentSeason}"${href}><span>Temporada ${season.number}</span>${checkIcon}</button>`;
+  }).join("");
+  const renderedSeasons = compact ? [currentSeasonData].filter(Boolean) : group.seasons;
+  const panels = renderedSeasons.map((season) => `<div class="rave-season-panel" data-season="${season.number}"${season.number === currentSeason ? "" : " hidden"}>
     <div class="episode-list">${rowsFor(season)}</div>
   </div>`).join("");
 
@@ -777,7 +791,14 @@ h1 {
   seasonMenu?.addEventListener("click", (event) => {
     const option = event.target.closest("[data-season]");
     if (!option) return;
-    setSeason(Number(option.dataset.season));
+    const number = Number(option.dataset.season);
+    const panel = document.querySelector('.rave-season-panel[data-season="' + number + '"]');
+    if (!panel && option.dataset.href) {
+      event.stopPropagation();
+      window.location.href = option.dataset.href;
+      return;
+    }
+    setSeason(number);
   });
   document.addEventListener("click", (event) => {
     if (seasonSelect && !event.target.closest("#rave-season-select")) {

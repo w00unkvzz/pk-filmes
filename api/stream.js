@@ -51,6 +51,9 @@ const SHOWS_PLAYS = {
 
 // 123pelicula uses its own delivery host, but the same server-rendered player.
 const SHOWS_PELICULA = {
+  "one-piece": {
+    1: "hKQr7WDgMEBe4uEbU3CNU-One-Piece"
+  },
   "tokyo-revengers": {
     1: "GwV9ANLggA1A2pX6jW6qd-Tokyo-Revengers",
     2: "ltlKYA6EFuXJsKVGJfiUL-Tokyo-Revengers-Christmas-Showdown",

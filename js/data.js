@@ -107,7 +107,7 @@ function normalizeCatalogItem(raw, index) {
   };
 }
 
-const CACHE_KEY = "w00filmes.catalog_cache_v12";
+const CACHE_KEY = "w00filmes.catalog_cache_v13";
 const CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
 function readCache() {
