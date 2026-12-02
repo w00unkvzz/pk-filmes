@@ -618,9 +618,10 @@ h1 {
 .details-season-line #rave-season-label { color: #fff; font-weight: 700; }
 .rave-season-panel[hidden] { display: none; }
 .episode-list { display: grid; }
+/* 4 dígitos (ex.: One Piece E1180) sem invadir a thumbnail. */
 .episode {
   display: grid;
-  grid-template-columns: 26px 92px minmax(0, 1fr);
+  grid-template-columns: 34px 92px minmax(0, 1fr);
   gap: 11px;
   align-items: center;
   padding: 11px 6px;
@@ -637,6 +638,7 @@ h1 {
   font-size: 12px;
   font-weight: 800;
   text-align: center;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .episode-thumb {
@@ -709,7 +711,7 @@ h1 {
 @media (max-width: 360px) {
   .hero { margin-left: 12px; margin-right: 12px; }
   .episodes { margin-left: 12px; margin-right: 12px; }
-  .episode { grid-template-columns: 22px 78px minmax(0, 1fr); gap: 9px; }
+  .episode { grid-template-columns: 32px 78px minmax(0, 1fr); gap: 9px; }
   .episode-head strong { font-size: 12px; }
   .episode-synopsis { -webkit-line-clamp: 1; }
 }
