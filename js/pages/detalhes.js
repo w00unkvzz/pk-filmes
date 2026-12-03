@@ -153,7 +153,7 @@ function episodeRow(entry, show, tmdbEpisode, current) {
   const name = episodeDisplayName(entry, tmdbEpisode?.name);
   const runtime = Number(tmdbEpisode?.runtime) || Number(entry.item.duration) || 0;
   const synopsis = tmdbEpisode?.overview || entry.item.synopsis || show.synopsis || "";
-  return `<div class="nf-episode ${current ? "current" : ""}" role="link" tabindex="0" data-href="${escapeHTML(playerPath(entry.item))}" aria-label="Assistir ${escapeHTML(name)}">
+  return `<div class="nf-episode ${current ? "current" : ""}" role="button" tabindex="0" data-episode-id="${escapeHTML(entry.item.id)}" aria-label="Escolher como assistir ${escapeHTML(name)}">
     <span class="nf-episode-num">${entry.episode}</span>
     <span class="nf-episode-thumb">
       ${still ? `<img src="${escapeHTML(still)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ""}
@@ -166,7 +166,7 @@ function episodeRow(entry, show, tmdbEpisode, current) {
   </div>`;
 }
 
-function openWatchOptions({ show, playId, selected }) {
+function openWatchOptions({ show, playId, selected, hideRave = false }) {
   const target = byId(playId) || show;
   const episode = show.type === "series" && selected
     ? `T${selected.season} E${selected.episode}`
@@ -182,9 +182,9 @@ function openWatchOptions({ show, playId, selected }) {
         <button class="watch-option primary" data-watch-mode="solo" type="button">
           <i class="fa-solid fa-play"></i><span>Player interno</span>
         </button>
-        <a class="watch-option" href="${escapeHTML(raveHref(target))}" data-watch-mode="rave" target="_blank" rel="noopener">
+        ${hideRave ? "" : `<a class="watch-option" href="${escapeHTML(raveHref(target))}" data-watch-mode="rave" target="_blank" rel="noopener">
           <i class="fa-solid fa-tower-broadcast"></i><span>Assistir no Rave</span>
-        </a>
+        </a>`}
         <button class="watch-option" data-watch-mode="party" type="button">
           <i class="fa-solid fa-users"></i><span>Criar Watch Party</span>
         </button>
@@ -357,6 +357,31 @@ function mountDetails({ group, show, selected, playId, seasonNumber }) {
   qs("#details-play")?.addEventListener("click", () => {
     openWatchOptions({ show, playId, selected });
   });
+
+  const episodeRoot = qs("#details-episodes");
+  if (episodeRoot && !episodeRoot.dataset.watchOptionsBound) {
+    episodeRoot.dataset.watchOptionsBound = "1";
+    const chooseEpisode = (row) => {
+      const entry = group?.items.find((candidate) => candidate.item.id === row.dataset.episodeId);
+      if (!entry) return;
+      openWatchOptions({ show, playId: entry.item.id, selected: entry, hideRave: true });
+    };
+    episodeRoot.addEventListener("click", (event) => {
+      const row = event.target.closest("[data-episode-id]");
+      if (!row) return;
+      event.preventDefault();
+      event.stopPropagation();
+      chooseEpisode(row);
+    });
+    episodeRoot.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const row = event.target.closest("[data-episode-id]");
+      if (!row) return;
+      event.preventDefault();
+      event.stopPropagation();
+      chooseEpisode(row);
+    });
+  }
 
   qs("#details-trailer")?.addEventListener("click", () => openTrailerModal(show));
   qs("#details-share")?.addEventListener("click", () => shareItem(show));
