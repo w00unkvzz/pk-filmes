@@ -1123,6 +1123,11 @@ body[data-page="pkparty"] .page-shell { min-height: calc(100dvh - var(--topbar-h
 .party-chat-log .chat-msg-body strong { display: block; color: #ffd9c9; font-size: 8px; letter-spacing: 0.05em; text-transform: uppercase; }
 .party-chat-log .chat-msg-body p { display: inline-block; max-width: 100%; margin-top: 3px; padding: 7px 10px; color: #e8e4dd; font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; background: rgba(255, 255, 255, 0.055); border: 1px solid rgba(255, 255, 255, 0.075); border-radius: 3px 12px 12px 12px; }
 .party-chat-log .chat-msg.self .chat-msg-body p { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.08); border-radius: 12px 3px 12px 12px; }
+.party-chat-log .chat-msg { width: 100%; }
+.party-chat-log .chat-msg .chat-msg-body { max-width: min(78%, 520px); }
+.party-chat-log .chat-msg.self .chat-msg-body { display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.party-chat-log .chat-msg.self .chat-name { width: auto; margin-left: auto; text-align: right; }
+.party-chat-log .chat-msg.self .chat-msg-body p { text-align: left; }
 
 .chat-typing { display: flex; align-items: center; gap: 8px; padding: 1px 2px 4px; color: rgba(255, 255, 255, 0.52); font-size: 10px; font-style: italic; letter-spacing: 0.01em; }
 .chat-typing-dots { display: inline-flex; align-items: center; gap: 3px; padding: 7px 9px; background: rgba(255, 255, 255, 0.055); border: 1px solid rgba(255, 255, 255, 0.075); border-radius: 3px 12px 12px 12px; }
@@ -1749,7 +1754,10 @@ body[data-page="pkparty"] .party-chat.party-side { border-radius: 20px; }
     max-height: calc(var(--party-viewport-h, 100dvh) - var(--topbar-h));
     min-height: 0;
     padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
-    overflow: hidden;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
   }
   .party-watch { flex: 0 0 auto; gap: 8px; }
   .party-room-head { padding: 7px 10px; border-radius: 12px; }
@@ -1780,7 +1788,7 @@ body[data-page="pkparty"] .party-chat.party-side { border-radius: 20px; }
   }
   .party-actions::-webkit-scrollbar { display: none; }
   .party-action { flex: 0 0 auto; height: 34px; padding: 0 10px; font-size: 9px; }
-  .party-chat { flex: 1 1 auto; height: auto; min-height: 0; border-radius: 16px; }
+  .party-chat { flex: 1 0 auto; height: auto; min-height: 260px; border-radius: 16px; }
   .party-side-tabs { padding: 7px 8px 6px; gap: 4px; }
   .party-side-online { font-size: 7.5px; }
   .party-panel { min-height: 0; }
@@ -1793,11 +1801,6 @@ body[data-page="pkparty"] .party-chat.party-side { border-radius: 20px; }
   .party-people-list { padding: 4px 5px 7px; }
   .party-member { min-height: 50px; padding: 8px; }
 
-  body.party-chatting .party-side-tabs,
-  body.party-chatting .party-room-actions,
-  body.party-chatting .party-room-head { display: none; }
-  body.party-chatting .party-overlay .player-top-bar,
-  body.party-chatting .party-overlay .player-bottom-wrapper { display: none; }
 }
 
 @media (max-width: 560px) {
@@ -1814,3 +1817,13 @@ body[data-page="pkparty"] .party-chat.party-side { border-radius: 20px; }
   .party-chat-form input { font-size: 16px; }
   .party-chat-form button { touch-action: manipulation; }
 }
+
+
+/* Party: pessoas no topo e chat confortável no teclado */
+button.party-people-pill { font: inherit; cursor: pointer; }
+.modal.party-people-modal { width: min(430px, 100%); padding: 18px; }
+.party-people-modal .auth-head { padding-right: 40px; }
+.party-people-modal .auth-body { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.party-people-modal .party-people-head { padding: 0 2px 4px; }
+.party-people-modal .party-people-list { max-height: min(60vh, 420px); min-height: 0; padding: 4px; }
+.party-people-modal .party-member { min-height: 48px; }
