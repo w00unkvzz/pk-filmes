@@ -62,6 +62,8 @@ let typingActive = false;
 let lastTypingSent = 0;
 let lastTypingValue = "";
 let roomMeta = { banned: [], muted: [] };
+let partyGuardUrl = "";
+let partyLeaveOpen = false;
 
 const TYPING_SEND_THROTTLE_MS = 850;
 const TYPING_STOP_DELAY_MS = 900;
@@ -331,6 +333,9 @@ function cleanupParty() {
   applyingRemote = false;
   remotePaused = false;
   roomMeta = { banned: [], muted: [] };
+  partyGuardUrl = "";
+  partyLeaveOpen = false;
+  if (window.__w00BeforeHistoryBack === guardPartyBack) window.__w00BeforeHistoryBack = null;
   voice.icePending.clear();
   voice.participants.clear();
   voice.speaking.clear();
@@ -966,7 +971,6 @@ function renderRoom() {
     online: member.user_id === user.id,
     isHost: member.is_host
   }));
-  const hostMember = participants.find((person) => person.isHost);
   const canPlay = Boolean(movie && isDirectVideo(movie.stream));
   const nextEntry = isHost ? nextRoomEpisode() : null;
 
@@ -1030,22 +1034,14 @@ function renderRoom() {
             : `<div class="party-stage-empty">${emptyState("fa-film", "Sala sem vídeo", "Nenhum vídeo definido para esta sala.")}</div>`}
         </div>
 
-        <div class="party-room-actions glass">
-          <div class="party-host-line">
-            ${avatar({ name: hostMember?.name || "Anfitrião", avatar_url: hostMember?.avatar_url || "" }, "xs")}
-            <div><strong>${escapeHTML(hostMember?.name || "Anfitrião")}</strong><span>${isHost ? "você é o anfitrião" : "anfitrião da sala"}</span></div>
-          </div>
-          <div class="party-actions">
-            ${nextEntry ? `<button class="party-action next" data-party-next type="button" title="${escapeHTML(nextEntry.name || nextEntry.item.title)}"><i class="fa-solid fa-forward-step"></i><span>Próximo Episódio</span></button>` : ""}
-
-            ${isHost ? `<button class="party-action" data-copy-room-link type="button"><i class="fa-solid fa-link"></i><span>Copiar Link</span></button>` : ""}
-            ${isHost ? `<button class="party-action" data-room-controls type="button"${roomMeta.banned.length || roomMeta.muted.length ? "" : " hidden"}><i class="fa-solid fa-user-shield"></i><span>Gerenciar</span></button>` : ""}
-            <button class="party-action danger" data-leave-room type="button"><i class="fa-solid fa-right-from-bracket"></i><span>Sair da Sala</span></button>
-          </div>
-        </div>
       </div>
 
       <aside class="party-chat party-side glass" aria-label="Chat da sala">
+        <div class="party-chat-tools">
+          ${nextEntry ? `<button class="party-tool" data-party-next type="button" title="${escapeHTML(nextEntry.name || nextEntry.item.title)}"><i class="fa-solid fa-forward-step"></i><span>Próximo EP</span></button>` : ""}
+          <button class="party-tool" data-copy-room-link type="button"><i class="fa-solid fa-link"></i><span>Copiar link</span></button>
+          ${isHost ? `<button class="party-tool" data-room-controls type="button"${roomMeta.banned.length || roomMeta.muted.length ? "" : " hidden"}><i class="fa-solid fa-user-shield"></i><span>Gerenciar</span></button>` : ""}
+        </div>
         <div class="party-chat-log" id="party-chat-log" role="log" aria-live="polite"></div>
         <form class="party-chat-form" id="party-chat-form">
           <input id="party-chat-input" maxlength="1000" placeholder="Escreva uma mensagem..." autocomplete="off" enterkeyhint="send" aria-label="Mensagem do chat">
@@ -1772,7 +1768,67 @@ function openRoomControls() {
   });
 }
 
+function guardPartyBack() {
+  if (document.body.dataset.page !== "pkparty" || !room?.id) return false;
+  const target = partyGuardUrl || `${location.pathname}${location.search}${location.hash}`;
+  history.pushState({ ...(history.state || {}), w00PartyGuard: true }, "", target);
+  if (!partyLeaveOpen) openLeaveRoomConfirm();
+  return true;
+}
+
+function closeLeaveRoomConfirm() {
+  closeModal();
+}
+
+function openLeaveRoomConfirm() {
+  if (partyLeaveOpen) return;
+  partyLeaveOpen = true;
+  openModal(`
+    <div class="party-leave-confirm">
+      <h2>Sair?</h2>
+      <div class="party-leave-actions">
+        <button class="party-leave-btn" data-leave-cancel type="button" aria-label="Cancelar"><i class="fa-solid fa-xmark"></i></button>
+        <button class="party-leave-btn confirm" data-leave-confirm type="button" aria-label="Sair da sala"><i class="fa-solid fa-check"></i></button>
+      </div>
+    </div>`, {
+    className: "modal-party-leave",
+    backdropClassName: "party-leave-backdrop",
+    label: "Sair da sala",
+    onMount: () => {
+      qs("[data-leave-cancel]")?.addEventListener("click", closeLeaveRoomConfirm);
+      qs("[data-leave-confirm]")?.addEventListener("click", () => {
+        closeLeaveRoomConfirm();
+        leaveCurrentRoom();
+      });
+    },
+    onClose: () => { partyLeaveOpen = false; }
+  });
+}
+
+async function leaveCurrentRoom() {
+  const currentRoomId = room?.id;
+  if (!currentRoomId) {
+    navigate("/party", { replace: true });
+    return;
+  }
+  if (isHost) {
+    try {
+      realtimeChannel?.send({ type: "broadcast", event: "room-closed", payload: { sender_id: user.id } });
+    } catch {}
+  }
+  try {
+    await leaveRoom(currentRoomId);
+  } catch (error) {
+    console.warn("[party] sair:", error.message);
+  } finally {
+    room = null;
+  }
+  navigate("/party", { replace: true });
+}
+
 function mountRoom({ reconnect = true } = {}) {
+  partyGuardUrl = `${location.pathname}${location.search}${location.hash}`;
+  window.__w00BeforeHistoryBack = guardPartyBack;
   bindPartyViewport();
   renderParticipants();
   renderChat();
@@ -1803,20 +1859,6 @@ function mountRoom({ reconnect = true } = {}) {
   });
   qsa("[data-party-fullscreen]").forEach((button) => button.addEventListener("click", () => togglePartyTheater()));
   bindPartyFullscreenListener();
-  qs("[data-leave-room]")?.addEventListener("click", async () => {
-    const currentRoomId = room?.id;
-    if (!currentRoomId) return;
-    if (isHost) realtimeChannel?.send({ type: "broadcast", event: "room-closed", payload: { sender_id: user.id } });
-    try {
-      await leaveRoom(currentRoomId);
-    } catch (error) {
-      console.warn("[party] sair:", error.message);
-    } finally {
-      // Avoid a second leave RPC when the router tears the page down.
-      room = null;
-    }
-    navigate("/party");
-  });
 
   qs("#party-chat-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();

@@ -158,6 +158,7 @@ function bindRouter() {
   });
 
   window.addEventListener("popstate", () => {
+    if (window.__w00BeforeHistoryBack?.()) return;
     applyRoute(getRoute());
   });
 

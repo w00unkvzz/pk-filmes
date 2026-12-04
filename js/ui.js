@@ -206,7 +206,7 @@ let activeModal = null;
 export function openModal(content, options = {}) {
   closeModal();
   const root = qs("#modal-root");
-  root.innerHTML = `<div class="modal-backdrop" data-modal-backdrop>
+  root.innerHTML = `<div class="modal-backdrop ${options.backdropClassName || ""}" data-modal-backdrop>
     <div class="modal ${options.className || ""}" role="dialog" aria-modal="true" aria-label="${escapeHTML(options.label || "Janela")}">${content}</div>
   </div>`;
   document.body.classList.add("modal-open");
