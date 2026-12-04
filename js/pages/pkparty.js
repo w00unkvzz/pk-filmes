@@ -292,7 +292,7 @@ function cleanupParty() {
   roomRequest += 1;
   lobbyRequest += 1;
   membersRequest += 1;
-  document.body.classList.remove("party-theater");
+  document.body.classList.remove("party-theater", "party-typing");
   document.documentElement.style.removeProperty("--party-viewport-h");
   cancelAnimationFrame(partyViewportFrame);
   partyViewportFrame = 0;
@@ -960,6 +960,7 @@ function syncVoiceFromPresence() {
 }
 
 function renderRoom() {
+  document.body.classList.remove("party-typing");
   const participants = members.map((member) => ({
     ...member,
     online: member.user_id === user.id,
@@ -1264,9 +1265,15 @@ function typingLabel() {
   return `${names[0]} está digitando`;
 }
 
+function isChatNearBottom(log, threshold = 48) {
+  if (!log) return true;
+  return log.scrollHeight - log.scrollTop - log.clientHeight <= threshold;
+}
+
 function renderTypingIndicator() {
   const log = qs("#party-chat-log");
   if (!log) return;
+  const stick = isChatNearBottom(log);
   let indicator = qs("#party-typing", log);
   const label = typingLabel();
   if (!label) {
@@ -1281,7 +1288,7 @@ function renderTypingIndicator() {
   }
   indicator.innerHTML = `<span class="chat-typing-dots" aria-hidden="true"><span></span><span></span><span></span></span><span>${escapeHTML(label)}</span>`;
   log.appendChild(indicator);
-  log.scrollTop = log.scrollHeight;
+  if (stick) log.scrollTop = log.scrollHeight;
 }
 
 function pruneTyping() {
@@ -1395,9 +1402,10 @@ function appendChat(message) {
   chatRows.push(message);
   const log = qs("#party-chat-log");
   if (!log) return;
+  const stick = isSelf || isChatNearBottom(log);
   log.insertAdjacentHTML("beforeend", chatMessageMarkup(message, showIdentity));
   renderTypingIndicator();
-  log.scrollTop = log.scrollHeight;
+  if (stick) log.scrollTop = log.scrollHeight;
   if (!isSelf && activePartyTab !== "chat") {
     qs('[data-party-tab="chat"]')?.classList.add("has-unread");
   }
@@ -1854,21 +1862,13 @@ function mountRoom({ reconnect = true } = {}) {
   });
 
   const chatInput = qs("#party-chat-input");
-  let revealChatTimer = 0;
-  const revealChatInput = () => {
-    syncPartyViewport();
-    requestAnimationFrame(() => chatInput.scrollIntoView({ block: "nearest", inline: "nearest" }));
-    clearTimeout(revealChatTimer);
-    revealChatTimer = window.setTimeout(() => {
-      syncPartyViewport();
-      chatInput.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }, 280);
-  };
   chatInput?.addEventListener("focus", () => {
     // O teclado móvel pode disparar `input` ao abrir sem o usuário digitar.
     // Guarda o valor atual para ignorar esse evento e só anunciar mudança real.
     lastTypingValue = chatInput.value;
-    revealChatInput();
+    document.body.classList.add("party-typing");
+    syncPartyViewport();
+    setTimeout(syncPartyViewport, 140);
   });
   chatInput?.addEventListener("input", (event) => {
     const value = String(event.target.value || "");
@@ -1880,7 +1880,7 @@ function mountRoom({ reconnect = true } = {}) {
   chatInput?.addEventListener("blur", () => {
     stopTyping();
     lastTypingValue = "";
-    clearTimeout(revealChatTimer);
+    document.body.classList.remove("party-typing");
     syncPartyViewport();
     setTimeout(syncPartyViewport, 140);
   });

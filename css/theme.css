@@ -1827,3 +1827,42 @@ button.party-people-pill { font: inherit; cursor: pointer; }
 .party-people-modal .party-people-head { padding: 0 2px 4px; }
 .party-people-modal .party-people-list { max-height: min(60vh, 420px); min-height: 0; padding: 4px; }
 .party-people-modal .party-member { min-height: 48px; }
+
+
+/* Party: mensagens, barra de envio e modo de digitação */
+.party-chat { align-items: stretch; }
+.party-chat-log { align-items: stretch; }
+.party-chat-log, .party-chat-form { width: 100%; box-sizing: border-box; }
+.party-chat-form input { flex: 1 1 0; width: 0; min-width: 0; }
+.party-chat-log .chat-msg.system { width: 100%; justify-content: center; }
+.party-chat-log .chat-msg.system p { margin-left: auto; margin-right: auto; text-align: center; }
+.party-chat-log .chat-msg.self { margin-left: auto; width: fit-content; max-width: 86%; }
+
+body[data-page="pkparty"] { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+@media (max-width: 900px) {
+  .party-actions { justify-content: flex-start; }
+  .party-actions .party-action { flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 6px; }
+  .party-actions .party-action span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .party-chat-form { padding: 6px 8px; gap: 6px; }
+  .party-chat-form input { height: 38px; padding: 0 10px; border-radius: 10px; font-size: 14px; line-height: 1.2; }
+  .party-chat-form button { width: 38px; height: 38px; flex-basis: 38px; border-radius: 10px; }
+
+  body.party-typing .party-room-v2 {
+    gap: 6px;
+    padding-top: 6px;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+  }
+  body.party-typing .party-room-head,
+  body.party-typing .party-room-actions { display: none; }
+  body.party-typing .party-watch { gap: 0; }
+  body.party-typing .party-stage { max-height: min(56.25vw, 34dvh); border-radius: 12px; }
+  body.party-typing .party-chat { flex: 1 1 auto; min-height: 0; height: auto; }
+  body.party-typing .party-overlay .player-top-bar,
+  body.party-typing .party-overlay .player-bottom-wrapper { display: none; }
+}
+
+@supports (-webkit-touch-callout: none) {
+  .party-chat-form input { font-size: 16px; }
+}
