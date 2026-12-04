@@ -7,6 +7,7 @@ const GENRE_COLORS = {
   Ação: ["#2e1065", "#8b5cf6"],
   Aventura: ["#052e16", "#16a34a"],
   Animação: ["#3b1d0b", "#e8a13a"],
+  Anime: ["#2a0f1c", "#e85d75"],
   Comédia: ["#422006", "#f59e0b"],
   Crime: ["#101012", "#6f6c66"],
   Drama: ["#1c0f0a", "#ff5a36"],
@@ -42,6 +43,9 @@ function unique(values) {
 export function normalizeStreamUrl(value) {
   const raw = String(value || "").trim();
   if (!raw) return "";
+  // Os players antigos do catálogo só respondem em HTTP. O browser em HTTPS
+  // bloqueia mixed content, então esses arquivos passam pelo proxy interno.
+  if (/^http:\/\//i.test(raw)) return `/api/media?url=${encodeURIComponent(raw)}`;
   try {
     const url = new URL(raw);
     if (url.protocol === "http:") url.protocol = "https:";
@@ -108,7 +112,7 @@ function normalizeCatalogItem(raw, index) {
   };
 }
 
-const CACHE_KEY = "w00filmes.catalog_cache_v17";
+const CACHE_KEY = "w00filmes.catalog_cache_v18";
 const CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
 function readCache() {

@@ -30,7 +30,9 @@ function availableYears() {
 function filtered() {
   const q = state.query ? state.query.toLowerCase() : "";
   const list = catalogTitles.filter((item) => {
-    if (state.type && item.type !== state.type) return false;
+    if (state.type === "anime") {
+      if (!item.genres.includes("Anime")) return false;
+    } else if (state.type && item.type !== state.type) return false;
     if (state.genre && !item.genres.includes(state.genre)) return false;
     if (state.year && String(item.year) !== String(state.year)) return false;
     if (q) {
@@ -70,6 +72,7 @@ function controls() {
       <button class="type-pill ${state.type === "" ? "active" : ""}" type="button" data-type-filter="" role="tab" aria-selected="${state.type === ""}">Todos</button>
       <button class="type-pill ${state.type === "movie" ? "active" : ""}" type="button" data-type-filter="movie" role="tab" aria-selected="${state.type === "movie"}">Filmes</button>
       <button class="type-pill ${state.type === "series" ? "active" : ""}" type="button" data-type-filter="series" role="tab" aria-selected="${state.type === "series"}">Séries</button>
+      <button class="type-pill ${state.type === "anime" ? "active" : ""}" type="button" data-type-filter="anime" role="tab" aria-selected="${state.type === "anime"}">Animes</button>
     </div>
     <div class="catalog-filter-row">
       ${dropdown("genre", "Gêneros", genreOptions, genreLabel === "Gêneros" ? "" : genreLabel, "Todos os gêneros")}
@@ -85,7 +88,7 @@ function controls() {
 
 function activeFilters() {
   const items = [];
-  if (state.type) items.push({ key: "type", label: state.type === "series" ? "Séries" : "Filmes" });
+  if (state.type) items.push({ key: "type", label: state.type === "series" ? "Séries" : state.type === "anime" ? "Animes" : "Filmes" });
   if (state.genre) items.push({ key: "genre", label: state.genre });
   if (state.year) items.push({ key: "year", label: state.year });
   if (state.query) items.push({ key: "query", label: `“${state.query}”` });

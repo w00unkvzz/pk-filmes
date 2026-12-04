@@ -67,6 +67,7 @@ export function renderHome() {
   const historyItems = history.map((entry) => ({ item: CATALOG.find((movie) => movie.id === entry.id), entry })).filter(({ item }) => item);
   const progressMap = Object.fromEntries(history.map((entry) => [entry.id, store.progressPercent(entry)]));
   const family = catalogTitles.filter((item) => item.genres.some((genre) => ["Família", "Animação", "Aventura"].includes(genre))).slice(0, 12);
+  const anime = catalogTitles.filter((item) => item.genres.includes("Anime")).slice(0, 12);
   const hero = featured[0];
 
   if (!hero) {
@@ -97,6 +98,7 @@ export function renderHome() {
     ${top10Row(top10)}
     ${mediaRow("Filmes", movies, { id: "movies-row", href: "/catalogo?tipo=movie" })}
     ${mediaRow("Séries", series, { id: "series-row", href: "/catalogo?tipo=series" })}
+    ${mediaRow("Animes", anime, { id: "anime-row", href: "/catalogo?tipo=anime" })}
     ${mediaRow("Família & animação", family, { id: "family-row" })}`;
 
   qs("#page-content").innerHTML = content;

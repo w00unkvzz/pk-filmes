@@ -85,7 +85,7 @@ const voice = {
 };
 
 const DIRECT_VIDEO = /\.(mp4|webm|ogv|mov|m3u8)(\?|#|$)/i;
-const SWITCH_MOVIE_LIST = latestAdditions.filter((item) => item.type === "movie");
+const SWITCH_MOVIE_LIST = latestAdditions;
 
 function normalizeMetaList(value) {
   if (!Array.isArray(value)) return [];
@@ -169,7 +169,7 @@ function primeGuestPlayback(video) {
 
 function isDirectVideo(url = "") {
   const value = String(url);
-  return DIRECT_VIDEO.test(value) || /\/api\/stream(\?|$)/i.test(value);
+  return DIRECT_VIDEO.test(value) || /\/api\/(stream|media)(\?|$)/i.test(value);
 }
 
 function uuid() {
@@ -1040,7 +1040,7 @@ function renderRoom() {
       <aside class="party-chat party-side glass" aria-label="Chat da sala">
         <div class="party-chat-tools">
           ${nextEntry ? `<button class="party-tool" data-party-next type="button" title="${escapeHTML(nextEntry.name || nextEntry.item.title)}"><i class="fa-solid fa-forward-step"></i><span>Próximo EP</span></button>` : ""}
-          ${isHost ? `<button class="party-tool" data-party-switch type="button"><i class="fa-solid fa-clapperboard"></i><span>Trocar filme</span></button>` : ""}
+          ${isHost ? `<button class="party-tool" data-party-switch type="button"><i class="fa-solid fa-clapperboard"></i><span>Trocar título</span></button>` : ""}
           <button class="party-tool" data-copy-room-link type="button"><i class="fa-solid fa-link"></i><span>Copiar link</span></button>
           ${isHost ? `<button class="party-tool" data-room-controls type="button"${roomMeta.banned.length || roomMeta.muted.length ? "" : " hidden"}><i class="fa-solid fa-user-shield"></i><span>Gerenciar</span></button>` : ""}
         </div>
@@ -1775,15 +1775,15 @@ function openSwitchMovie() {
   const currentId = String(room.movie_id || "");
   const content = `
     <button class="modal-close" data-close-modal type="button" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button>
-    <div class="auth-head"><div class="brand-mark">w00</div><h2>Trocar filme</h2></div>
+    <div class="auth-head"><div class="brand-mark">w00</div><h2>Trocar título</h2></div>
     <div class="auth-body">
-      <p class="tiny muted">Escolha outro título. A sala continua com todo mundo dentro.</p>
-      <div class="party-switch-search"><i class="fa-solid fa-magnifying-glass"></i><input id="party-switch-search" type="search" placeholder="Buscar filme..." autocomplete="off" aria-label="Buscar filme"></div>
+      <p class="tiny muted">Escolha filme, série ou anime. A sala continua com todo mundo dentro.</p>
+      <div class="party-switch-search"><i class="fa-solid fa-magnifying-glass"></i><input id="party-switch-search" type="search" placeholder="Buscar filme, série ou anime..." autocomplete="off" aria-label="Buscar filme"></div>
       <div class="party-switch-list" id="party-switch-results"></div>
     </div>`;
   openModal(content, {
     className: "modal-party-switch",
-    label: "Trocar filme",
+    label: "Trocar título",
     onMount: () => {
       qsa("[data-close-modal]").forEach((button) => button.addEventListener("click", closeModal));
       const input = qs("#party-switch-search");

@@ -23,6 +23,7 @@ export const CONFIG = {
     { name: "Ação", icon: "fa-fire", colors: ["#2e1065", "#8b5cf6"] },
     { name: "Aventura", icon: "fa-compass", colors: ["#052e16", "#16a34a"] },
     { name: "Animação", icon: "fa-wand-magic-sparkles", colors: ["#3b1d0b", "#e8a13a"] },
+    { name: "Anime", icon: "fa-torii-gate", colors: ["#2a0f1c", "#e85d75"] },
     { name: "Comédia", icon: "fa-face-laugh", colors: ["#422006", "#f59e0b"] },
     { name: "Crime", icon: "fa-handcuffs", colors: ["#101012", "#6f6c66"] },
     { name: "Drama", icon: "fa-masks-theater", colors: ["#1c0f0a", "#ff5a36"] },
