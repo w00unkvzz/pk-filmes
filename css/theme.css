@@ -1872,3 +1872,45 @@ body[data-page="pkparty"] { -webkit-text-size-adjust: 100%; text-size-adjust: 10
 .party-chat-log .chat-msg.self { max-width: 90%; }
 .party-chat-log .chat-msg .chat-msg-body { width: max-content; max-width: min(78vw, 520px); }
 .party-chat-log .chat-msg-body p { width: auto; max-width: 100%; }
+
+
+/* Party: vídeo + chat como uma superfície única (estilo Rave) */
+@media (max-width: 900px) {
+  body[data-page="pkparty"] .party-room-v2 {
+    gap: 0;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    background: #000;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  body[data-page="pkparty"] .party-watch { gap: 0; }
+  body[data-page="pkparty"] .party-room-head {
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-top: 0;
+    border-bottom: 1px solid #1a1a1a;
+    background: #000;
+  }
+  body[data-page="pkparty"] .party-stage {
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    background: #000;
+    box-shadow: none;
+  }
+  body[data-page="pkparty"] .party-room-actions {
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 1px solid #1a1a1a;
+    background: #000;
+  }
+  body[data-page="pkparty"] .party-chat {
+    border: 0;
+    border-radius: 0;
+    background: #000;
+    box-shadow: none;
+  }
+}
