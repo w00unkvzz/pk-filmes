@@ -2060,22 +2060,19 @@ body[data-page="pkparty"] { -webkit-text-size-adjust: 100%; text-size-adjust: 10
   background: transparent;
 }
 
-/* Party: com o teclado aberto, player menor e mais espaço real para as mensagens */
+
+/* Party mobile: player no tamanho normal, chat mais comprido e com scroll interno */
 @media (max-width: 900px) {
-  body.party-typing .party-stage {
-    height: 112px;
-    max-height: 112px;
-    aspect-ratio: auto;
+  body[data-page="pkparty"] .party-chat {
+    flex: 0 0 auto;
+    height: clamp(300px, 52dvh, 520px);
+    min-height: 300px;
+    overflow: hidden;
   }
-  body.party-typing .party-video-wrap video {
-    object-fit: cover;
-  }
-  body.party-typing .party-chat {
+  body[data-page="pkparty"] .party-chat-log {
     flex: 1 1 0;
     min-height: 0;
-  }
-  body.party-typing .party-chat-log {
-    flex: 1 1 0;
-    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
