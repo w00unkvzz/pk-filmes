@@ -1866,3 +1866,9 @@ body[data-page="pkparty"] { -webkit-text-size-adjust: 100%; text-size-adjust: 10
 @supports (-webkit-touch-callout: none) {
   .party-chat-form input { font-size: 16px; }
 }
+
+
+/* Party: bolhas com largura do texto, sem quebrar palavra por palavra */
+.party-chat-log .chat-msg.self { max-width: 90%; }
+.party-chat-log .chat-msg .chat-msg-body { width: max-content; max-width: min(78vw, 520px); }
+.party-chat-log .chat-msg-body p { width: auto; max-width: 100%; }
