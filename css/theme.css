@@ -1848,19 +1848,6 @@ body[data-page="pkparty"] { -webkit-text-size-adjust: 100%; text-size-adjust: 10
   .party-chat-form input { height: 38px; padding: 0 10px; border-radius: 10px; font-size: 14px; line-height: 1.2; }
   .party-chat-form button { width: 38px; height: 38px; flex-basis: 38px; border-radius: 10px; }
 
-  body.party-typing .party-room-v2 {
-    gap: 6px;
-    padding-top: 6px;
-    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
-    overflow: hidden;
-  }
-  body.party-typing .party-room-head,
-  body.party-typing .party-room-actions { display: none; }
-  body.party-typing .party-watch { gap: 0; }
-  body.party-typing .party-stage { max-height: min(56.25vw, 34dvh); border-radius: 12px; }
-  body.party-typing .party-chat { flex: 1 1 auto; min-height: 0; height: auto; }
-  body.party-typing .party-overlay .player-top-bar,
-  body.party-typing .party-overlay .player-bottom-wrapper { display: none; }
 }
 
 @supports (-webkit-touch-callout: none) {
@@ -1951,10 +1938,6 @@ body[data-page="pkparty"] { -webkit-text-size-adjust: 100%; text-size-adjust: 10
 .party-tool[hidden] { display: none; }
 .party-tool.next { border-color: rgba(168,85,247,.34); }
 
-@media (max-width: 900px) {
-  body.party-typing .party-chat-tools { display: none; }
-}
-
 /* Party: confirmação de saída no botão voltar */
 .modal-backdrop.party-leave-backdrop {
   align-items: center;
@@ -1996,27 +1979,6 @@ body[data-page="pkparty"] { -webkit-text-size-adjust: 100%; text-size-adjust: 10
 }
 .party-leave-btn.confirm { background: #574573; }
 .party-leave-btn:active { transform: scale(.96); }
-
-/* Party mobile: ao digitar, somente o chat; sem player e sem faixa preta */
-@media (max-width: 900px) {
-  body.party-typing .party-room-v2 {
-    gap: 0;
-    padding: 0 0 env(safe-area-inset-bottom, 0px);
-    overflow: hidden;
-    background: #000;
-  }
-  body.party-typing .party-watch { display: none; }
-  body.party-typing .party-chat {
-    flex: 1 1 auto;
-    height: auto;
-    min-height: 0;
-    border: 0;
-    border-radius: 0;
-    background: #000;
-    box-shadow: none;
-  }
-  body.party-typing .party-chat-tools { display: none; }
-}
 
 /* Party: controles de sala no tamanho original, dentro do chat e em preto */
 .party-chat-tools {
