@@ -2059,20 +2059,3 @@ body[data-page="pkparty"] { -webkit-text-size-adjust: 100%; text-size-adjust: 10
 *::-webkit-scrollbar-track {
   background: transparent;
 }
-
-
-/* Party mobile: player no tamanho normal, chat mais comprido e com scroll interno */
-@media (max-width: 900px) {
-  body[data-page="pkparty"] .party-chat {
-    flex: 0 0 auto;
-    height: clamp(300px, 52dvh, 520px);
-    min-height: 300px;
-    overflow: hidden;
-  }
-  body[data-page="pkparty"] .party-chat-log {
-    flex: 1 1 0;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-}
