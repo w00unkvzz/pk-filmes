@@ -1,7 +1,7 @@
 // w00 Party: Supabase-backed watch party with realtime chat and host-only
 // playback control. The host broadcasts play/pause/seek plus a heartbeat;
 // guests apply it immediately and self-correct drift automatically.
-import { CATALOG, byId, getSeriesGroup, normalizeStreamUrl } from "../data.js";
+import { CATALOG, byId, getSeriesGroup, normalizeStreamUrl, latestAdditions } from "../data.js";
 import { attachHls, detachHls, isHlsUrl } from "../hls.js";
 import { getRoute, navigate, roomPath } from "../router.js";
 import * as store from "../store.js";
@@ -85,6 +85,7 @@ const voice = {
 };
 
 const DIRECT_VIDEO = /\.(mp4|webm|ogv|mov|m3u8)(\?|#|$)/i;
+const SWITCH_MOVIE_LIST = latestAdditions.filter((item) => item.type === "movie");
 
 function normalizeMetaList(value) {
   if (!Array.isArray(value)) return [];
@@ -1039,6 +1040,7 @@ function renderRoom() {
       <aside class="party-chat party-side glass" aria-label="Chat da sala">
         <div class="party-chat-tools">
           ${nextEntry ? `<button class="party-tool" data-party-next type="button" title="${escapeHTML(nextEntry.name || nextEntry.item.title)}"><i class="fa-solid fa-forward-step"></i><span>Próximo EP</span></button>` : ""}
+          ${isHost ? `<button class="party-tool" data-party-switch type="button"><i class="fa-solid fa-clapperboard"></i><span>Trocar filme</span></button>` : ""}
           <button class="party-tool" data-copy-room-link type="button"><i class="fa-solid fa-link"></i><span>Copiar link</span></button>
           ${isHost ? `<button class="party-tool" data-room-controls type="button"${roomMeta.banned.length || roomMeta.muted.length ? "" : " hidden"}><i class="fa-solid fa-user-shield"></i><span>Gerenciar</span></button>` : ""}
         </div>
@@ -1768,6 +1770,68 @@ function openRoomControls() {
   });
 }
 
+function openSwitchMovie() {
+  if (!isHost || !room?.id) return;
+  const currentId = String(room.movie_id || "");
+  const content = `
+    <button class="modal-close" data-close-modal type="button" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button>
+    <div class="auth-head"><div class="brand-mark">w00</div><h2>Trocar filme</h2></div>
+    <div class="auth-body">
+      <p class="tiny muted">Escolha outro título. A sala continua com todo mundo dentro.</p>
+      <div class="party-switch-search"><i class="fa-solid fa-magnifying-glass"></i><input id="party-switch-search" type="search" placeholder="Buscar filme..." autocomplete="off" aria-label="Buscar filme"></div>
+      <div class="party-switch-list" id="party-switch-results"></div>
+    </div>`;
+  openModal(content, {
+    className: "modal-party-switch",
+    label: "Trocar filme",
+    onMount: () => {
+      qsa("[data-close-modal]").forEach((button) => button.addEventListener("click", closeModal));
+      const input = qs("#party-switch-search");
+      const results = qs("#party-switch-results");
+      if (!input || !results) return;
+      const fold = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const paint = (query = "") => {
+        const needle = fold(query.trim());
+        const items = (needle
+          ? SWITCH_MOVIE_LIST.filter((item) => fold(`${item.title} ${item.year || ""}`).includes(needle))
+          : SWITCH_MOVIE_LIST
+        ).slice(0, 40);
+        results.innerHTML = items.length
+          ? items.map((item) => {
+              const current = String(item.id) === currentId;
+              return `<button class="party-switch-item${current ? " is-current" : ""}" data-switch-movie="${escapeHTML(item.id)}" type="button"${current ? ' aria-current="true"' : ""}>
+                ${item.poster ? `<img src="${escapeHTML(item.poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="party-switch-poster-fallback">${escapeHTML(String(item.title || "w").slice(0, 1))}</span>`}
+                <span class="party-switch-info"><strong>${escapeHTML(item.title)}</strong><span>${escapeHTML(String(item.year || ""))}${item.duration ? ` · ${Math.round(item.duration)} min` : ""}</span></span>
+                ${current ? '<span class="badge badge-soft">Atual</span>' : '<i class="fa-solid fa-chevron-right"></i>'}
+              </button>`;
+            }).join("")
+          : '<p class="tiny muted" style="padding:12px 4px">Nenhum filme encontrado.</p>';
+      };
+      results.addEventListener("click", async (event) => {
+        const button = event.target.closest("[data-switch-movie]");
+        if (!button || !room?.id) return;
+        const next = byId(button.dataset.switchMovie);
+        if (!next) return;
+        if (String(next.id) === String(room.movie_id)) { closeModal(); return; }
+        button.disabled = true;
+        try {
+          const updated = await updateRoomMovie(room.id, next.id, { paused: true, time: 0, at: Date.now() }, roomMeta);
+          if (!updated) throw new Error("A sala não confirmou a troca.");
+          closeModal();
+          applyRoomRow(updated);
+          toast(`Agora: ${next.title}`, "success", "Sala");
+        } catch (error) {
+          button.disabled = false;
+          toast("Não foi possível trocar o filme.", "error", "Sala");
+        }
+      });
+      input.addEventListener("input", () => paint(input.value));
+      paint();
+      input.focus();
+    }
+  });
+}
+
 function ensurePartyBackEntry() {
   if (history.state?.from) return;
   const roomUrl = `${location.pathname}${location.search}${location.hash}`;
@@ -1849,6 +1913,7 @@ function mountRoom({ reconnect = true } = {}) {
   });
 
   qs("[data-party-next]")?.addEventListener("click", goToNextEpisode);
+  qs("[data-party-switch]")?.addEventListener("click", openSwitchMovie);
   qs("[data-copy-room-link]")?.addEventListener("click", () => copyText(roomShareUrl(), "Link da sala copiado."));
   qs("[data-party-people]")?.addEventListener("click", openPeopleModal);
   qs("[data-room-controls]")?.addEventListener("click", openRoomControls);

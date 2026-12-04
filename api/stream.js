@@ -82,6 +82,20 @@ const SHOWS_PELICULA = {
 // a fresh `mediaUrl`, so resolve it on demand instead of storing a token that
 // dies in a few days.
 const MOVIES = {
+  "a-visita-298312": {
+    pages: [
+      "https://peliculaplay.com/pt/detail/movie/NZg19svp438mheWvRbPpm-The-Visit"
+    ],
+    prefer: "GROOT_SD",
+    referer: "https://peliculaplay.com/"
+  },
+  "one-piece-omatsuri-danshaku-to-himitsu-no-shima-44729": {
+    pages: [
+      "https://ver.123pelicula.com/pt/detail/movie/THE8AHO4Jzt0Tbaomc9JO-One-piece-Omatsuri-danshaku-to-himitsu-no-shima"
+    ],
+    prefer: "GROOT_SD",
+    referer: "https://ver.123pelicula.com/"
+  },
   "outra-mamae": {
     pages: [
       "https://ww1.123flmsfree.com/pt/detail/movie/ScFNBtkLXycDEjkgykG6f-Other-Mommy/0",

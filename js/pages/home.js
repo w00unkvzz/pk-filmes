@@ -1,5 +1,5 @@
 // Home page: hero carousel, continue watching and curated rows.
-import { CATALOG, catalogTitles, featured, top10, movies, series, recentAdditions } from "../data.js";
+import { CATALOG, catalogTitles, featured, top10, movies, series } from "../data.js";
 import * as store from "../store.js";
 import { mediaRow, top10Row, qs, escapeHTML, formatDuration, toast, emptyState } from "../ui.js";
 import { getLogo } from "../tmdb.js";
@@ -97,7 +97,6 @@ export function renderHome() {
     ${top10Row(top10)}
     ${mediaRow("Filmes", movies, { id: "movies-row", href: "/catalogo?tipo=movie" })}
     ${mediaRow("Séries", series, { id: "series-row", href: "/catalogo?tipo=series" })}
-    ${mediaRow("Novidades", recentAdditions.slice(0, 12), { id: "new-row", href: "/em-breve" })}
     ${mediaRow("Família & animação", family, { id: "family-row" })}`;
 
   qs("#page-content").innerHTML = content;
