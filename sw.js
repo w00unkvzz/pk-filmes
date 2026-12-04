@@ -5,11 +5,12 @@
 //   HTML pages    → network-first, fallback to cache
 //   Supabase/fonts/FA → network-only (no cache)
 
-const VERSION = "w00-v89";
+const VERSION = "w00-v90";
 // Forces one fresh catalog download so new titles appear immediately.
 const CATALOG_CACHE = "w00-catalog-v25";
-const STATIC_CACHE  = "w00-static-v89";
-const HTML_CACHE    = "w00-html-v89";
+const STATIC_CACHE  = "w00-static-v90";
+const HTML_CACHE    = "w00-html-v90";
+const AVATAR_CACHE  = "w00-avatars-v1";
 // Stylesheets are requested with ?v=48 from the HTML shells, so the precache
 // must use the same URL to be served from cache instead of the network.
 const CSS_VERSION = "?v=60";
@@ -71,7 +72,7 @@ self.addEventListener("install", (event) => {
 
 // ── activate: delete old caches ───────────────────────────────────────────
 self.addEventListener("activate", (event) => {
-  const keep = new Set([CATALOG_CACHE, STATIC_CACHE, HTML_CACHE]);
+  const keep = new Set([CATALOG_CACHE, STATIC_CACHE, HTML_CACHE, AVATAR_CACHE]);
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k)))
@@ -90,6 +91,12 @@ self.addEventListener("fetch", (event) => {
   // Stream resolver and signed HLS URLs must always hit the network. A cached
   // redirect would pin an expired Cuevana token.
   if (url.pathname.startsWith("/stream/") || url.pathname.startsWith("/api/")) return;
+
+  // Avatares do Supabase: URL imutável por upload, cache-first para abrir na hora.
+  if (url.hostname.includes("supabase.co") && url.pathname.includes("/storage/v1/object/public/avatars/")) {
+    event.respondWith(avatarStrategy(request));
+    return;
+  }
 
   // Supabase, Google Fonts, FontAwesome CDN → always network
   if (
@@ -145,6 +152,19 @@ function event_revalidateCatalog(cache, request) {
   fetch(request).then((response) => {
     if (response.ok) cache.put(request, response);
   }).catch(() => {});
+}
+
+async function avatarStrategy(request) {
+  const cache = await caches.open(AVATAR_CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  try {
+    const response = await fetch(request);
+    if (response.ok || response.type === "opaque") cache.put(request, response.clone());
+    return response;
+  } catch {
+    return cached || Response.error();
+  }
 }
 
 async function staleWhileRevalidate(request, cacheName) {

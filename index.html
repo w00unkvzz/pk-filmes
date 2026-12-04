@@ -11,6 +11,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
+  <link rel="preconnect" href="https://jpeuyfjbxjqisxnbkonb.supabase.co" crossorigin>
+  <link rel="dns-prefetch" href="https://jpeuyfjbxjqisxnbkonb.supabase.co">
   <link rel="dns-prefetch" href="https://image.tmdb.org">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
@@ -53,7 +55,7 @@
     // visitou o site pode receber o social.js antigo no primeiro carregamento
     // após o deploy e ver "sala privada" mesmo com o link novo.
     (async () => {
-      const build = "w00-v89";
+      const build = "w00-v90";
       const key = "w00filmes.build";
       try {
         if (localStorage.getItem(key) === build) return;

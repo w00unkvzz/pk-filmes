@@ -25,10 +25,28 @@ export function initials(name = "") {
   return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
+const preloadedAvatars = new Set();
+
+export function preloadAvatar(url = "") {
+  const src = String(url || "").trim();
+  if (!src || preloadedAvatars.has(src)) return;
+  preloadedAvatars.add(src);
+  const img = new Image();
+  img.decoding = "async";
+  img.fetchPriority = "high";
+  img.src = src;
+}
+
+export function preloadAvatars(users = []) {
+  users.forEach((user) => preloadAvatar(typeof user === "string" ? user : user?.avatar_url || user?.avatarUrl));
+}
+
 export function avatar(user, size = "sm", extra = "") {
   const name = typeof user === "string" ? user : user?.name || "Visitante";
   const photo = typeof user === "object" ? user?.avatar_url || user?.avatarUrl || "" : "";
-  return `<span class="avatar ${size} ${extra}" aria-hidden="true"><span class="avatar-initials">${escapeHTML(initials(name))}</span>${photo ? `<img src="${escapeHTML(photo)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ""}</span>`;
+  if (photo) preloadAvatar(photo);
+  const priority = size === "xs" || size === "sm" ? "auto" : "high";
+  return `<span class="avatar ${size} ${extra}" aria-hidden="true"><span class="avatar-initials">${escapeHTML(initials(name))}</span>${photo ? `<img src="${escapeHTML(photo)}" alt="" loading="eager" fetchpriority="${priority}" decoding="async" onerror="this.remove()">` : ""}</span>`;
 }
 
 // O avatar do perfil vive fora do shell e é reconstruído apenas no upload.

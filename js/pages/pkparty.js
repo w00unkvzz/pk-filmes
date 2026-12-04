@@ -25,6 +25,7 @@ import {
   qs,
   qsa,
   avatar,
+  preloadAvatars,
   escapeHTML,
   emptyState,
   openModal,
@@ -570,12 +571,14 @@ async function openRoom(code) {
     movie = movieForRoom(room);
     isHost = room.host === user.id;
     members = (await roomMembers(room.id)).filter((member) => !metaHas(roomMeta.banned, member.user_id));
+    preloadAvatars(members);
     knownMemberIds = new Set(members.map((member) => String(member.user_id)));
     membersSeeded = true;
     if (!stillActive()) return;
     const messages = await loadMessages(room.id);
     if (!stillActive()) return;
     chatRows = messages;
+    preloadAvatars(chatRows.map((message) => ({ avatar_url: message.sender_avatar })));
     chatRows.push({
       client_id: `system-self-${room.id}-${user.id}-${Date.now()}`,
       kind: "system",
@@ -1094,6 +1097,7 @@ async function refreshMembers(onlineIds = new Set()) {
       knownMemberIds = currentIds;
     }
     members = cleanMembers;
+    preloadAvatars(members);
     renderParticipants(onlineIds);
   } catch (error) {
     console.warn("[party] membros:", error.message);

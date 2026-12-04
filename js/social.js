@@ -487,20 +487,41 @@ const ALLOWED_AVATARS = {
   "image/gif": "gif"
 };
 
+async function shrinkAvatar(file) {
+  if (!file || file.type === "image/gif") return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const max = 512;
+    const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+    if (scale >= 1 && file.size < 300 * 1024) return file;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/webp", 0.86));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".webp", { type: "image/webp" });
+  } catch {
+    return file;
+  }
+}
+
 export async function uploadAvatar(file) {
   const user = store.getUser();
   if (!user.cloud) throw new Error("Entre na sua conta para enviar uma foto.");
   if (!file) throw new Error("Escolha uma imagem ou GIF.");
-  const ext = ALLOWED_AVATARS[file.type];
+  const prepared = await shrinkAvatar(file);
+  const ext = ALLOWED_AVATARS[prepared.type];
   if (!ext) throw new Error("Use JPG, PNG, WEBP ou GIF.");
-  if (file.size > 10 * 1024 * 1024) throw new Error("A imagem deve ter no máximo 10 MB.");
+  if (prepared.size > 10 * 1024 * 1024) throw new Error("A imagem deve ter no máximo 10 MB.");
 
   const previous = user.avatar_url || "";
   const path = `${user.id}/avatar-${Date.now()}.${ext}`;
   const bucket = client().storage.from("avatars");
-  const { error: uploadError } = await bucket.upload(path, file, {
-    cacheControl: "3600",
-    contentType: file.type,
+  const { error: uploadError } = await bucket.upload(path, prepared, {
+    cacheControl: "31536000",
+    contentType: prepared.type,
     upsert: false
   });
   throwIf(uploadError);

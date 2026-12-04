@@ -1,5 +1,5 @@
 // Application entry: shell, History API routing and cross-page events.
-import { renderShell, bindGlobalEvents, refreshShell, refreshSocialBadges, setupRowArrows, openPasswordModal, resetRowObservers, closeModal, sidebarClose, toast } from "./ui.js";
+import { renderShell, bindGlobalEvents, refreshShell, refreshSocialBadges, setupRowArrows, openPasswordModal, resetRowObservers, closeModal, sidebarClose, toast, preloadAvatars } from "./ui.js";
 import { CONFIG } from "./config.js";
 import * as store from "./store.js";
 import { initAuth } from "./auth.js";
@@ -212,6 +212,8 @@ async function boot() {
   bindRouter();
   renderShell();
   setupChrome();
+  // Começa a baixar as fotos do cache local antes de o usuário abrir Amigos/sala.
+  preloadAvatars([store.getUser(), ...store.getFriends(), ...store.getFriendRequests()]);
 
   // A sessão restaurada decide se o gate aparece. O site já está sendo pintado
   // atrás do overlay, então quando o gate fecha a rota atual está pronta.
@@ -245,6 +247,7 @@ async function boot() {
   window.addEventListener("pk:social-changed", (event) => {
     // Só o contador muda; nada de reconstruir a sidebar/topbar inteira.
     refreshSocialBadges();
+    preloadAvatars([...(event.detail?.friends || []), ...(event.detail?.requests || [])]);
     const added = event.detail?.addedRequests || [];
     if (!added.length) return;
     const first = added[0];

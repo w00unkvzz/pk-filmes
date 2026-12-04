@@ -8,7 +8,7 @@ import {
   removeFriendship,
   mapFriend
 } from "../social.js";
-import { qs, qsa, avatar, escapeHTML, toast, emptyState } from "../ui.js";
+import { qs, qsa, avatar, preloadAvatars, escapeHTML, toast, emptyState } from "../ui.js";
 import { openUserProfileModal } from "../user-profile.js";
 
 let searchTimer = null;
@@ -84,19 +84,8 @@ function resultRow(result) {
   return personRow({ ...result, favoriteGenre: result.favorite_genre }, action);
 }
 
-export async function renderAmigos() {
-  if (document.body.dataset.page !== "amigos") return;
-  clearTimeout(searchTimer);
-  if (!requireLogin()) return;
-  qs("#page-content").innerHTML = `<div class="page-section"><div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i><h3>Carregando sua comunidade…</h3></div></div>`;
-  try {
-    const rows = await fetchFriendsState();
-    if (document.body.dataset.page !== "amigos") return;
-    const friends = rows.filter((row) => row.status === "accepted").map(mapFriend);
-    const requests = rows.filter((row) => row.status === "pending" && row.direction === "received").map(mapFriend);
-    store.setSocialCache(friends, requests);
-
-    qs("#page-content").innerHTML = `
+function amigosMarkup(friends, requests) {
+  return `
       <div class="friends-hero">
         <div class="section-kicker"><i class="fa-solid fa-user-group"></i> Comunidade w00filmes</div>
         <h1>Assista com quem importa.</h1>
@@ -138,6 +127,30 @@ export async function renderAmigos() {
           </div>
         </aside>
       </div>`;
+}
+
+export async function renderAmigos() {
+  if (document.body.dataset.page !== "amigos") return;
+  clearTimeout(searchTimer);
+  if (!requireLogin()) return;
+  const cachedFriends = store.getFriends();
+  const cachedRequests = store.getFriendRequests();
+  if (cachedFriends.length || cachedRequests.length) {
+    preloadAvatars([...cachedFriends, ...cachedRequests]);
+    qs("#page-content").innerHTML = amigosMarkup(cachedFriends, cachedRequests);
+    mountAmigos();
+  } else {
+    qs("#page-content").innerHTML = `<div class="page-section"><div class="empty-state"><i class="fa-solid fa-spinner fa-spin"></i><h3>Carregando sua comunidade…</h3></div></div>`;
+  }
+  try {
+    const rows = await fetchFriendsState();
+    if (document.body.dataset.page !== "amigos") return;
+    const friends = rows.filter((row) => row.status === "accepted").map(mapFriend);
+    const requests = rows.filter((row) => row.status === "pending" && row.direction === "received").map(mapFriend);
+    store.setSocialCache(friends, requests);
+    preloadAvatars([...friends, ...requests]);
+
+    qs("#page-content").innerHTML = amigosMarkup(friends, requests);
 
     mountAmigos();
   } catch (error) {
