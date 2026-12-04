@@ -1788,7 +1788,7 @@ body[data-page="pkparty"] .party-chat.party-side { border-radius: 20px; }
   }
   .party-actions::-webkit-scrollbar { display: none; }
   .party-action { flex: 0 0 auto; height: 34px; padding: 0 10px; font-size: 9px; }
-  .party-chat { flex: 1 0 auto; height: auto; min-height: 260px; border-radius: 16px; }
+  .party-chat { flex: 1 1 0; height: auto; min-height: 0; overflow: hidden; border-radius: 16px; }
   .party-side-tabs { padding: 7px 8px 6px; gap: 4px; }
   .party-side-online { font-size: 7.5px; }
   .party-panel { min-height: 0; }
@@ -2025,4 +2025,37 @@ body[data-page="pkparty"] { -webkit-text-size-adjust: 100%; text-size-adjust: 10
 .party-leave-btn.confirm {
   border-color: #3a3a3a;
   background: #0a0a0a;
+}
+
+
+/* Party: o chat nunca cresce com as mensagens; o scroll fica só no log */
+@media (max-width: 900px) {
+  body[data-page="pkparty"] .party-chat {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    overflow: hidden;
+  }
+  body[data-page="pkparty"] .party-chat-log {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Site inteiro: scrollbars sem cor e invisíveis */
+* {
+  scrollbar-width: none;
+  scrollbar-color: transparent transparent;
+}
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+*::-webkit-scrollbar-thumb,
+*::-webkit-scrollbar-track {
+  background: transparent;
 }
