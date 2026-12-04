@@ -1996,3 +1996,71 @@ body[data-page="pkparty"] { -webkit-text-size-adjust: 100%; text-size-adjust: 10
 }
 .party-leave-btn.confirm { background: #574573; }
 .party-leave-btn:active { transform: scale(.96); }
+
+/* Party mobile: ao digitar, somente o chat; sem player e sem faixa preta */
+@media (max-width: 900px) {
+  body.party-typing .party-room-v2 {
+    gap: 0;
+    padding: 0 0 env(safe-area-inset-bottom, 0px);
+    overflow: hidden;
+    background: #000;
+  }
+  body.party-typing .party-watch { display: none; }
+  body.party-typing .party-chat {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    background: #000;
+    box-shadow: none;
+  }
+  body.party-typing .party-chat-tools { display: none; }
+}
+
+/* Party: controles de sala no tamanho original, dentro do chat e em preto */
+.party-chat-tools {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 6px 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  background: #000;
+  border-bottom: 1px solid #1a1a1a;
+}
+.party-tool {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  flex-direction: row;
+  gap: 7px;
+  border: 1px solid #242424;
+  border-radius: 10px;
+  background: #000;
+  color: #e8e4dd;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.party-tool i { color: #ffb08f; font-size: 10px; }
+.party-tool.next { border-color: #242424; }
+.party-tool:active { background: #0a0a0a; transform: scale(.98); }
+
+/* Party: confirmação de saída preta AMOLED */
+.modal-backdrop.party-leave-backdrop { background: rgba(0,0,0,.88); }
+.modal.modal-party-leave {
+  border-color: #222;
+  background: #000;
+  box-shadow: 0 24px 80px rgba(0,0,0,.9);
+}
+.party-leave-btn {
+  border-color: #2a2a2a;
+  background: #050505;
+}
+.party-leave-btn.confirm {
+  border-color: #3a3a3a;
+  background: #0a0a0a;
+}
