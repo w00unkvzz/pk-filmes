@@ -1768,6 +1768,15 @@ function openRoomControls() {
   });
 }
 
+function ensurePartyBackEntry() {
+  if (history.state?.from) return;
+  const roomUrl = `${location.pathname}${location.search}${location.hash}`;
+  try {
+    history.replaceState({ ...(history.state || {}), w00PartyPlaceholder: true }, "", "/party");
+    history.pushState({ ...(history.state || {}), from: "/party" }, "", roomUrl);
+  } catch {}
+}
+
 function guardPartyBack() {
   if (document.body.dataset.page !== "pkparty" || !room?.id) return false;
   const target = partyGuardUrl || `${location.pathname}${location.search}${location.hash}`;
@@ -1827,6 +1836,7 @@ async function leaveCurrentRoom() {
 }
 
 function mountRoom({ reconnect = true } = {}) {
+  ensurePartyBackEntry();
   partyGuardUrl = `${location.pathname}${location.search}${location.hash}`;
   window.__w00BeforeHistoryBack = guardPartyBack;
   bindPartyViewport();
