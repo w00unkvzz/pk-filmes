@@ -16,7 +16,7 @@ export function openWatchPartyModal(item, options = {}) {
   const movieId = options.episodeId || item.id;
   const displayTitle = options.title || item.title;
   const poster = options.poster || item.poster || "";
-  const type = item.type === "series" ? "Série" : "Filme";
+  const type = item.genres?.includes("Anime") ? "Anime" : item.type === "series" ? "Série" : "Filme";
   const defaultName = `Sessão: ${displayTitle}`.slice(0, 40);
 
   const content = `

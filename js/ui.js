@@ -258,7 +258,7 @@ function cardMeta(item) {
   const bits = [];
   if (item.year) bits.push(`<span>${escapeHTML(String(item.year))}</span>`);
   if (Number(item.rating) > 0) bits.push(`<span class="star"><i class="fa-solid fa-star"></i> ${Number(item.rating).toFixed(1)}</span>`);
-  if (item.type === "series") bits.push("<span>Série</span>");
+  if (item.type === "series") bits.push(`<span>${item.genres?.includes("Anime") ? "Anime" : "Série"}</span>`);
   else if (item.duration) bits.push(`<span>${escapeHTML(formatDuration(item.duration))}</span>`);
   return bits.length ? `<span class="card-meta">${bits.join('<span class="dot"></span>')}</span>` : "";
 }

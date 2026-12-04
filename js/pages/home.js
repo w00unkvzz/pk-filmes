@@ -38,7 +38,7 @@ function heroMarkup(item) {
     </div>
     <div class="hero-overlay" aria-hidden="true"></div>
     <div class="hero-content">
-      <div class="hero-kicker"><span class="hero-n">W</span>${item.type === "series" ? "SÉRIE" : "FILME"}</div>
+      <div class="hero-kicker"><span class="hero-n">W</span>${item.genres?.includes("Anime") ? "ANIME" : item.type === "series" ? "SÉRIE" : "FILME"}</div>
       <div class="hero-title-wrap" id="hero-title-wrap">
         <h1 class="hero-title">${escapeHTML(item.title)}</h1>
       </div>
@@ -68,6 +68,7 @@ export function renderHome() {
   const progressMap = Object.fromEntries(history.map((entry) => [entry.id, store.progressPercent(entry)]));
   const family = catalogTitles.filter((item) => item.genres.some((genre) => ["Família", "Animação", "Aventura"].includes(genre))).slice(0, 12);
   const anime = catalogTitles.filter((item) => item.genres.includes("Anime")).slice(0, 12);
+  const nonAnimeSeries = series.filter((item) => !item.genres.includes("Anime"));
   const hero = featured[0];
 
   if (!hero) {
@@ -97,7 +98,7 @@ export function renderHome() {
 
     ${top10Row(top10)}
     ${mediaRow("Filmes", movies, { id: "movies-row", href: "/catalogo?tipo=movie" })}
-    ${mediaRow("Séries", series, { id: "series-row", href: "/catalogo?tipo=series" })}
+    ${mediaRow("Séries", nonAnimeSeries, { id: "series-row", href: "/catalogo?tipo=series" })}
     ${mediaRow("Animes", anime, { id: "anime-row", href: "/catalogo?tipo=anime" })}
     ${mediaRow("Família & animação", family, { id: "family-row" })}`;
 

@@ -305,7 +305,7 @@ export function renderDetalhes() {
               <div class="details-info-value" id="details-genres">${genreMarkup(initialGenres)}</div>
             </div>
             <div class="details-info-row" id="details-vibe-row" ${initialVibe ? "" : "hidden"}>
-              <span class="details-info-label">${show.type === "series" ? "Esta série é:" : "Este filme é:"}</span>
+              <span class="details-info-label">${show.genres?.includes("Anime") ? "Este anime é:" : show.type === "series" ? "Esta série é:" : "Este filme é:"}</span>
               <div class="details-info-value" id="details-vibe">${initialVibe}</div>
             </div>
           </div>

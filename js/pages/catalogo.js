@@ -32,6 +32,8 @@ function filtered() {
   const list = catalogTitles.filter((item) => {
     if (state.type === "anime") {
       if (!item.genres.includes("Anime")) return false;
+    } else if (state.type === "series") {
+      if (item.type !== "series" || item.genres.includes("Anime")) return false;
     } else if (state.type && item.type !== state.type) return false;
     if (state.genre && !item.genres.includes(state.genre)) return false;
     if (state.year && String(item.year) !== String(state.year)) return false;

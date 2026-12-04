@@ -10,6 +10,7 @@ import { attachHls, detachHls, isHlsUrl } from "../hls.js";
 
 const DIRECT_VIDEO = /\.(mp4|m4v|webm|ogv|ogg|mov|m3u8)(\?|#|$)/i;
 const EMBED_HOST = /youtube\.com|youtu\.be|vimeo\.com|dailymotion\.com|\/embed\/|player\./i;
+const kindLabel = (item) => item?.genres?.includes("Anime") ? "Anime" : item?.type === "series" ? "Série" : "Filme";
 let stripRequest = 0;
 let playerRequest = 0;
 let controlsTimer = 0;
@@ -210,7 +211,7 @@ export function renderPlayer() {
         </section>` : `
         <section class="player-movie-foot">
           <div class="player-movie-info">
-            <span class="badge badge-accent">${show.type === "series" ? "Série" : "Filme"}</span>
+            <span class="badge badge-accent">${kindLabel(show)}</span>
             <strong>${escapeHTML(title)}</strong>
             <span id="player-movie-meta">${escapeHTML(playerSubtitle(current, group, show, null))}</span>
           </div>
@@ -232,7 +233,7 @@ function playerSubtitle(current, group, show, data) {
   if (year) bits.push(year);
   if (runtime) bits.push(formatDuration(runtime));
   if (rating) bits.push(`★ ${rating.toFixed(1)}`);
-  return bits.length ? bits.join(" · ") : (show.type === "series" ? "Série" : "Filme");
+  return bits.length ? bits.join(" · ") : kindLabel(show);
 }
 
 function stageMarkup(item) {
