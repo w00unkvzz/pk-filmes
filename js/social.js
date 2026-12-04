@@ -12,19 +12,26 @@ function throwIf(error) {
   if (error) throw new Error(error.message || "Não foi possível concluir a ação.");
 }
 
+// Contas criadas pelos testes automatizados. Elas não devem aparecer para
+// usuários reais em busca, lista de amigos, convites ou lobby.
+const TEST_ACCOUNT = /^w00(?:test)?(?:-|$)/i;
+function isTestAccount(row) {
+  return TEST_ACCOUNT.test(String(row?.name || row?.host_name || "").trim());
+}
+
 /* ---------------------------------------------------------------------------
  * Friends
  * ------------------------------------------------------------------------ */
 export async function fetchFriendsState() {
   const { data, error } = await client().rpc("friends_state");
   throwIf(error);
-  return data || [];
+  return (data || []).filter((row) => !isTestAccount(row));
 }
 
 export async function searchProfiles(query = "") {
   const { data, error } = await client().rpc("search_profiles", { p_query: query });
   throwIf(error);
-  return data || [];
+  return (data || []).filter((row) => !isTestAccount(row));
 }
 
 export async function sendFriendRequest(userId) {
@@ -224,7 +231,7 @@ export async function listRooms() {
   throwIf(error);
   // Defense in depth: even if an older list_rooms RPC is still deployed,
   // private rooms must never leak into the public lobby.
-  return (data || []).filter((room) => room.is_private !== true);
+  return (data || []).filter((room) => room.is_private !== true && !isTestAccount({ name: room.host_name }));
 }
 
 export async function createRoom({ name, movieId, isPrivate = false }) {
@@ -435,7 +442,7 @@ export async function sendMessage(roomId, body, clientId) {
 export async function myRoomInvites() {
   const { data, error } = await client().rpc("my_room_invites");
   throwIf(error);
-  return data || [];
+  return (data || []).filter((row) => !isTestAccount({ name: row.host_name }));
 }
 
 export async function respondRoomInvite(id, accept) {
