@@ -70,6 +70,10 @@
   ],
   "rewrites": [
     {
+      "source": "/media/a-visita.mp4",
+      "destination": "/api/media?id=a-visita"
+    },
+    {
       "source": "/rave-stream.m3u8",
       "destination": "/api/rave-stream"
     },

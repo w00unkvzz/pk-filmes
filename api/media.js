@@ -6,7 +6,10 @@ const catalog = require("../catalog.json");
 
 const UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36";
 const MAX_CHUNK = 2 * 1024 * 1024;
-const ALLOWED = new Set();
+const NAMED_SOURCES = {
+  "a-visita": "http://awnagk.gviudclrb.com/vod/CEE8955F952F4C21B6D32944CB06DD79_media.mp4"
+};
+const ALLOWED = new Set(Object.values(NAMED_SOURCES));
 
 for (const item of catalog.items || []) {
   for (const key of ["player", "stream", "video", "rave", "subtitle", "subtitles"]) {
@@ -38,7 +41,7 @@ function clampRange(value) {
 
 module.exports = async function handler(req, res) {
   try {
-    const targetUrl = String(req.query?.url || "").trim();
+    const targetUrl = String(req.query?.url || NAMED_SOURCES[String(req.query?.id || "")] || "").trim();
     if (!targetUrl || !ALLOWED.has(targetUrl)) {
       res.statusCode = 403;
       res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -65,15 +68,17 @@ module.exports = async function handler(req, res) {
       return;
     }
 
+    const isHead = req.method === "HEAD";
     const headers = {
       "user-agent": UA,
       "accept": "*/*",
       "accept-language": "pt-BR,pt;q=0.9,en;q=0.8",
-      "referer": `${target.origin}/`,
-      "range": clampRange(req.headers?.range)
+      "referer": `${target.origin}/`
     };
+    if (!isHead) headers.range = clampRange(req.headers?.range);
 
     const upstream = await fetch(target.href, {
+      method: isHead ? "HEAD" : "GET",
       headers,
       redirect: "follow",
       cache: "no-store"
@@ -83,15 +88,15 @@ module.exports = async function handler(req, res) {
     const contentLength = upstream.headers.get("content-length");
     const contentRange = upstream.headers.get("content-range");
 
-    res.statusCode = upstream.status;
+    res.statusCode = isHead ? 200 : upstream.status;
     res.setHeader("Content-Type", contentType);
     res.setHeader("Accept-Ranges", "bytes");
     res.setHeader("Cache-Control", "public, max-age=3600");
     res.setHeader("Vary", "Range");
     res.setHeader("Access-Control-Allow-Origin", "*");
     if (contentLength) res.setHeader("Content-Length", contentLength);
-    if (contentRange) res.setHeader("Content-Range", contentRange);
-    if (req.method === "HEAD") {
+    if (!isHead && contentRange) res.setHeader("Content-Range", contentRange);
+    if (isHead) {
       try { await upstream.body?.cancel(); } catch {}
       res.end();
       return;
