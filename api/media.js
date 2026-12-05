@@ -9,7 +9,7 @@ const MAX_CHUNK = 2 * 1024 * 1024;
 const ALLOWED = new Set();
 
 for (const item of catalog.items || []) {
-  for (const key of ["player", "stream", "video", "subtitle", "subtitles"]) {
+  for (const key of ["player", "stream", "video", "rave", "subtitle", "subtitles"]) {
     const value = String(item?.[key] || "").trim();
     if (/^https?:\/\//i.test(value)) ALLOWED.add(value);
   }

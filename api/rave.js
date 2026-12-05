@@ -268,6 +268,11 @@ async function resolveDirectStream(stream, origin) {
   } catch {
     return String(stream);
   }
+  // Rave abre MP4 nativo. MP4 HTTP quebra no app por mixed content; manda
+  // pelo proxy HTTPS da própria Vercel, que preserva Range e content-type.
+  if (/^http:\/\//i.test(absolute) && isMp4Url(absolute)) {
+    return `${origin}/api/media?url=${encodeURIComponent(absolute)}`;
+  }
   // Only our resolver needs a server-side hop. Direct MP4/HLS URLs are already
   // what Rave wants.
   if (!/\/api\/stream(\?|$)/i.test(absolute)) return absolute;
