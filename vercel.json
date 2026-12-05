@@ -71,7 +71,7 @@
   "rewrites": [
     {
       "source": "/media/a-visita.mp4",
-      "destination": "/api/media?id=a-visita"
+      "destination": "http://awnagk.gviudclrb.com/vod/CEE8955F952F4C21B6D32944CB06DD79_media.mp4"
     },
     {
       "source": "/rave-stream.m3u8",
