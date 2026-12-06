@@ -6,6 +6,12 @@ export const config = { runtime: "edge" };
 
 const RELEASE = "https://github.com/w00unkvzz/pk-filmes/releases/download/kamisama-mp4-2026/";
 const UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36";
+const SIZES = {
+  "6i7mpz.mp4": 88117196,
+  "rqeraa.mp4": 71465199,
+  "75plek.mp4": 87301811,
+  "9tg3oj.mp4": 79561834
+};
 
 export default async function handler(req) {
   const url = new URL(req.url);
@@ -25,7 +31,8 @@ export default async function handler(req) {
     upstream = await fetch(RELEASE + file, {
       method: req.method === "HEAD" ? "HEAD" : "GET",
       headers,
-      redirect: "follow"
+      redirect: "follow",
+      cache: "no-store"
     });
   } catch (error) {
     return new Response(`falha no upstream: ${error.message || "erro"}`, { status: 502 });
@@ -35,9 +42,11 @@ export default async function handler(req) {
   out.set("Content-Type", "video/mp4");
   out.set("Accept-Ranges", "bytes");
   out.set("Access-Control-Allow-Origin", "*");
+  out.set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
   out.set("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges");
-  out.set("Cache-Control", "public, max-age=3600");
-  const length = upstream.headers.get("content-length");
+  out.set("Cache-Control", "no-store");
+  out.set("Vary", "Range");
+  const length = upstream.headers.get("content-length") || SIZES[file];
   const contentRange = upstream.headers.get("content-range");
   if (length) out.set("Content-Length", length);
   if (contentRange) out.set("Content-Range", contentRange);
