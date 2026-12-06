@@ -28,6 +28,10 @@ const SHOWS_123 = {
 // Portuguese-dubbed catalog hosted by Solo Latino. The detail page has the
 // same __NEXT_DATA__/mediaInfoList shape as the 123 providers.
 const SHOWS_SOLO = {
+  "kamisama-hajimemashita": {
+    1: "h5U5N3hWZJn7uSLhtZhZF-Kamisama-Kiss-Season-1",
+    2: "fCdiQiUbiQ8uhOW9Dcil1-Kamisama-Kiss-Season-2"
+  },
   "cyberpunk-edgerunners": {
     1: "uz3w95M25qjEPFjwLINT5-Cyberpunk-Edgerunners",
     2: "AdwGi7kRPTmnbib8GW9ps-Cyberpunk-Edgerunners-Season-2"
