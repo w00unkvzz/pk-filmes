@@ -113,7 +113,7 @@
   "rewrites": [
     {
       "source": "/media/kamisama/:file",
-      "destination": "https://files.catbox.moe/:file"
+      "destination": "https://github.com/w00unkvzz/pk-filmes/releases/download/kamisama-mp4-2026/:file"
     },
     {
       "source": "/media/a-visita.mp4",
