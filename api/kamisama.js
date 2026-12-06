@@ -53,7 +53,7 @@ export default async function handler(req) {
 
   if (req.method === "HEAD") {
     try { await upstream.body?.cancel(); } catch {}
-    return new Response(null, { status: upstream.status, headers: out });
+    return upstream;
   }
 
   if (!upstream.ok || !upstream.body) {
