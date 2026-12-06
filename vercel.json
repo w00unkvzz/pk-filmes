@@ -3,6 +3,27 @@
   "trailingSlash": false,
   "headers": [
     {
+      "source": "/media/kamisama/(.*)",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Access-Control-Expose-Headers",
+          "value": "Content-Length, Content-Range, Accept-Ranges"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "inline"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
+    },
+    {
       "source": "/media/a-visita.mp4",
       "headers": [
         {
@@ -90,6 +111,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/media/kamisama/:file",
+      "destination": "https://files.catbox.moe/:file"
+    },
     {
       "source": "/media/a-visita.mp4",
       "destination": "http://awnagk.gviudclrb.com/vod/CEE8955F952F4C21B6D32944CB06DD79_media.mp4"
