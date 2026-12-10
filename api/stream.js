@@ -50,6 +50,9 @@ const SHOWS_SOLO = {
 const SHOWS_PLAYS = {
   "o-verao-em-que-hikaru-morreu": {
     1: "tDsGT5eIX4msChIuGnIAE-The-Summer-Hikaru-Died"
+  },
+  "given": {
+    1: "8UlMybPDoM6whpJ7aOtGs-Given"
   }
 };
 
@@ -86,6 +89,13 @@ const SHOWS_PELICULA = {
 // a fresh `mediaUrl`, so resolve it on demand instead of storing a token that
 // dies in a few days.
 const MOVIES = {
+  "given-3-to-the-sea": {
+    pages: [
+      "https://video.playspelis.com/pt/detail/movie/6Mo4vEgWYl6M0sSC4RqmU-Given-3-To-the-Sea"
+    ],
+    prefer: "GROOT_SD",
+    referer: "https://video.playspelis.com/"
+  },
   "o-dia-depois-de-amanha": {
     pages: [
       "https://video.playspelis.com/pt/detail/movie/Sg40WBBxMG7UqTAkbScky-The-Day-After-Tomorrow"
