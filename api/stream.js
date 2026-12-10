@@ -86,6 +86,13 @@ const SHOWS_PELICULA = {
 // a fresh `mediaUrl`, so resolve it on demand instead of storing a token that
 // dies in a few days.
 const MOVIES = {
+  "o-dia-depois-de-amanha": {
+    pages: [
+      "https://video.playspelis.com/pt/detail/movie/Sg40WBBxMG7UqTAkbScky-The-Day-After-Tomorrow"
+    ],
+    prefer: "GROOT_SD",
+    referer: "https://video.playspelis.com/"
+  },
   "a-visita-298312": {
     pages: [
       "https://peliculaplay.com/pt/detail/movie/NZg19svp438mheWvRbPpm-The-Visit"
