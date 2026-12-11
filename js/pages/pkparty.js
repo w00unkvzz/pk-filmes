@@ -1006,7 +1006,6 @@ function renderRoom() {
                           <span class="meta-subtitle">${escapeHTML(room.name || "")}</span>
                         </div>
                       </div>
-                      <span class="brand-logo-pk">W00</span>
                     </div>
                     <div class="player-bottom-wrapper">
                       <div class="timeline-container">
