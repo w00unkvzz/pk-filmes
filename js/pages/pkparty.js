@@ -1985,6 +1985,9 @@ function mountRoom({ reconnect = true } = {}) {
 
   const chatInput = qs("#party-chat-input");
   chatInput?.addEventListener("focus", () => {
+    // Digitar no chat não deve abrir os controles nem escurecer o vídeo.
+    clearTimeout(partyControlsTimer);
+    setPartyControlsHidden(true);
     // O teclado móvel pode disparar `input` ao abrir sem o usuário digitar.
     // Guarda o valor atual para ignorar esse evento e só anunciar mudança real.
     lastTypingValue = chatInput.value;
@@ -2300,6 +2303,12 @@ function revealPartyControls() {
   partyControlsTimer = window.setTimeout(() => setPartyControlsHidden(true), 3000);
 }
 
+function revealPartyControlsOnKey(event) {
+  const target = event.target;
+  if (target instanceof Element && (target.closest("input, textarea, select") || target.isContentEditable)) return;
+  revealPartyControls();
+}
+
 function togglePartyControls() {
   const overlay = qs("#party-overlay");
   if (!overlay) return;
@@ -2341,7 +2350,7 @@ function bindPartyOverlayAutoHide() {
   }, { passive: true });
   if (!window.__w00PartyOverlayKeyBound) {
     window.__w00PartyOverlayKeyBound = true;
-    document.addEventListener("keydown", revealPartyControls);
+    document.addEventListener("keydown", revealPartyControlsOnKey);
   }
   revealPartyControls();
 }
