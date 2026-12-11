@@ -1233,8 +1233,14 @@ body.party-theater .sidebar-backdrop { display: none !important; }
 .player-overlay.hide-controls,
 .player-overlay.controls-hidden {
   opacity: 0;
-  pointer-events: none;
+  pointer-events: auto;
   cursor: none;
+}
+.player-overlay.hide-controls .player-top-bar,
+.player-overlay.hide-controls .player-bottom-wrapper,
+.player-overlay.controls-hidden .player-top-bar,
+.player-overlay.controls-hidden .player-bottom-wrapper {
+  pointer-events: none;
 }
 /* Fullscreen targets the container element (never the <video>), keeping the
    custom controls on screen and letting the browser hide the OS/mobile chrome. */

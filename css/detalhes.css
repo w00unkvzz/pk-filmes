@@ -710,7 +710,11 @@ body[data-page="player"] .app { display: block; min-height: 100vh; }
   transition: none;
 }
 .player-overlay[hidden] { display: none !important; }
-.player-overlay.controls-hidden { opacity: 0; pointer-events: none; cursor: none; }
+.player-overlay.controls-hidden { opacity: 0; pointer-events: auto; cursor: none; }
+.player-overlay.controls-hidden .player-top-bar,
+.player-overlay.controls-hidden .player-bottom-wrapper,
+.player-overlay.hide-controls .player-top-bar,
+.player-overlay.hide-controls .player-bottom-wrapper { pointer-events: none; }
 /* Embedded providers must receive clicks; only the navigation chrome stays clickable. */
 .player-overlay[data-mode="iframe"] { pointer-events: none; }
 .player-overlay[data-mode="iframe"] .back-btn,
