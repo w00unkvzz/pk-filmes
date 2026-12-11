@@ -997,6 +997,7 @@ function renderRoom() {
             ? canPlay
               ? `<div class="party-video-wrap">
                   <video id="party-video" playsinline preload="metadata"></video>
+                  <div class="player-hitbox" id="party-hitbox"></div>
                   <div class="player-overlay party-overlay" id="party-overlay">
                     <div class="player-top-bar">
                       <div class="player-top-left">
@@ -2299,13 +2300,50 @@ function revealPartyControls() {
   partyControlsTimer = window.setTimeout(() => setPartyControlsHidden(true), 3000);
 }
 
+function togglePartyControls() {
+  const overlay = qs("#party-overlay");
+  if (!overlay) return;
+  const hidden = overlay.classList.contains("controls-hidden") || overlay.classList.contains("hide-controls");
+  if (hidden) {
+    revealPartyControls();
+    return;
+  }
+  clearTimeout(partyControlsTimer);
+  setPartyControlsHidden(true);
+}
+
+function isPartyControlTarget(target) {
+  return !!target?.closest?.("button, a, input, select, textarea, .timeline");
+}
+
 function bindPartyOverlayAutoHide() {
   const stage = qs("#party-stage");
   if (!stage || stage.dataset.hideBound) return;
   stage.dataset.hideBound = "1";
-  ["pointermove", "mousemove", "pointerdown", "touchstart", "click"].forEach((eventName) => {
-    stage.addEventListener(eventName, revealPartyControls, { passive: true });
-  });
+  stage.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "touch") return;
+    revealPartyControls();
+  }, { passive: true });
+  stage.addEventListener("mousemove", revealPartyControls, { passive: true });
+  stage.addEventListener("pointerdown", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const overlay = qs("#party-overlay");
+    if (!overlay || overlay.classList.contains("controls-hidden")) return;
+    if (target.closest("#party-overlay")) revealPartyControls();
+  }, { passive: true });
+  if (!window.__w00PartyClickBound) {
+    window.__w00PartyClickBound = true;
+    document.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (!target.closest("#party-stage")) return;
+      if (isPartyControlTarget(target)) return;
+      const overlay = qs("#party-overlay");
+      if (!overlay) return;
+      togglePartyControls();
+    }, { passive: true });
+  }
   if (!window.__w00PartyOverlayKeyBound) {
     window.__w00PartyOverlayKeyBound = true;
     document.addEventListener("keydown", revealPartyControls);

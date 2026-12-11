@@ -71,8 +71,7 @@ function bindOverlayAutoHide() {
     document.addEventListener("click", (event) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (!target.closest("#player-page")) return;
-      if (target.closest(".episodes-section")) return;
+      if (!target.closest("#player-viewport")) return;
       if (isControlTarget(target)) return;
       const overlay = qs("#player-overlay");
       if (!overlay || overlay.dataset.mode !== "direct") return;
