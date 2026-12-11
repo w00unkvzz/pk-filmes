@@ -5,11 +5,11 @@
 //   HTML pages    → network-first, fallback to cache
 //   Supabase/fonts/FA → network-only (no cache)
 
-const VERSION = "w00-v106";
+const VERSION = "w00-v107";
 // Forces one fresh catalog download so new titles appear immediately.
-const CATALOG_CACHE = "w00-catalog-v34";
-const STATIC_CACHE  = "w00-static-v106";
-const HTML_CACHE    = "w00-html-v106";
+const CATALOG_CACHE = "w00-catalog-v35";
+const STATIC_CACHE  = "w00-static-v107";
+const HTML_CACHE    = "w00-html-v107";
 const AVATAR_CACHE  = "w00-avatars-v1";
 // Stylesheets are requested with ?v=48 from the HTML shells, so the precache
 // must use the same URL to be served from cache instead of the network.

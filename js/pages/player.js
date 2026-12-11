@@ -41,13 +41,35 @@ function revealPlayerControls() {
   controlsTimer = window.setTimeout(() => setPlayerControlsHidden(true), 3000);
 }
 
+function togglePlayerControls() {
+  const overlay = qs("#player-overlay");
+  if (!overlay || overlay.hidden) return;
+  const hidden = overlay.classList.contains("controls-hidden") || overlay.classList.contains("hide-controls");
+  if (hidden) {
+    revealPlayerControls();
+    return;
+  }
+  clearTimeout(controlsTimer);
+  setPlayerControlsHidden(true);
+}
+
+function isControlTarget(target) {
+  return !!target?.closest?.("button, a, input, select, textarea, .timeline, .continue-prompt, .season-dropdown, .episode-list, .episodes-section, .player-top-bar .meta-info, .player-top-bar .back-btn");
+}
+
 function bindOverlayAutoHide() {
   const viewport = qs("#player-viewport");
   if (!viewport || viewport.dataset.hideBound) return;
   viewport.dataset.hideBound = "1";
-  ["pointermove", "mousemove", "pointerdown", "touchstart", "click"].forEach((eventName) => {
+  ["pointermove", "mousemove"].forEach((eventName) => {
     viewport.addEventListener(eventName, revealPlayerControls, { passive: true });
   });
+  viewport.addEventListener("click", (event) => {
+    if (isControlTarget(event.target)) return;
+    const overlay = qs("#player-overlay");
+    if (!overlay || overlay.dataset.mode !== "direct") return;
+    togglePlayerControls();
+  }, { passive: true });
   if (!window.__w00PlayerKeyBound) {
     window.__w00PlayerKeyBound = true;
     document.addEventListener("keydown", revealPlayerControls);
@@ -718,8 +740,6 @@ function bindVideoControls({ group, show, current, activeItem }) {
     showControls();
   });
 
-  qs("#player-viewport")?.addEventListener("pointermove", showControls, { passive: true });
-  qs("#player-viewport")?.addEventListener("touchstart", showControls, { passive: true });
   if (!window.__w00FullscreenBound) {
     window.__w00FullscreenBound = true;
     ["fullscreenchange", "webkitfullscreenchange", "MSFullscreenChange"].forEach((eventName) => {

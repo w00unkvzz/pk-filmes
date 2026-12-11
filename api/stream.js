@@ -89,6 +89,13 @@ const SHOWS_PELICULA = {
 // a fresh `mediaUrl`, so resolve it on demand instead of storing a token that
 // dies in a few days.
 const MOVIES = {
+  "flow": {
+    pages: [
+      "https://latino.solo-latino.com/pt/detail/movie/6Dp631HKHbVuYeOf3Y37h-Flow"
+    ],
+    prefer: "GROOT_SD",
+    referer: "https://latino.solo-latino.com/"
+  },
   "given-3-to-the-sea": {
     pages: [
       "https://video.playspelis.com/pt/detail/movie/6Mo4vEgWYl6M0sSC4RqmU-Given-3-To-the-Sea"
