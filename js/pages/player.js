@@ -198,6 +198,7 @@ export function renderPlayer() {
     <div class="player-page" id="player-page" data-active-id="${escapeHTML(current.item.id)}">
       <div class="player-viewport" id="player-viewport">
         <div class="player-stage" id="player-stage"></div>
+        <div class="player-hitbox" id="player-hitbox" hidden></div>
         <div class="center-indicator" aria-hidden="true"><div class="buffering-spinner" id="player-buffering"></div></div>
         <div class="player-overlay" id="player-overlay" hidden></div>
       </div>
@@ -347,6 +348,8 @@ function mountPlayer({ item, group, show, current }) {
   stage.innerHTML = html;
   overlay.hidden = mode === "none";
   overlay.classList.remove("controls-hidden", "hide-controls");
+  const hitbox = qs("#player-hitbox");
+  if (hitbox) hitbox.hidden = mode !== "direct";
   overlay.innerHTML = overlayMarkup(mode, current, group, show);
   const page = qs("#player-page");
   if (page) page.dataset.activeId = activeItem.id;

@@ -683,6 +683,17 @@ body[data-page="player"] .app { display: block; min-height: 100vh; }
 .buffering-spinner.is-visible { opacity: 1; visibility: visible; }
 @keyframes player-spin { to { transform: rotate(360deg); } }
 
+/* Transparent click layer above the video. Android browsers are inconsistent
+   about click events fired directly by <video>, so the second tap (when the
+   overlay already has pointer-events: none) lands here instead. */
+.player-hitbox {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: transparent;
+}
+.player-hitbox[hidden] { display: none !important; }
+
 /* Overlay */
 .player-overlay {
   position: absolute;
