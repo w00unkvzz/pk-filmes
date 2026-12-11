@@ -54,10 +54,19 @@ function togglePlayerControls() {
 }
 
 function isControlTarget(target) {
-  return !!target?.closest?.("button, a, input, select, textarea, .timeline, .continue-prompt, .season-dropdown, .episode-list, .episodes-section, .player-top-bar .meta-info, .player-top-bar .back-btn");
+  return !!target?.closest?.("button, a, input, select, textarea, .timeline, .continue-prompt, .player-top-bar, .player-bottom-wrapper, .season-dropdown, .episode-list, .episodes-section");
 }
 
 function bindOverlayAutoHide() {
+  const overlay = qs("#player-overlay");
+  if (overlay && !overlay.dataset.clickBound) {
+    overlay.dataset.clickBound = "1";
+    overlay.addEventListener("click", (event) => {
+      if (isControlTarget(event.target)) return;
+      if (overlay.dataset.mode !== "direct") return;
+      togglePlayerControls();
+    });
+  }
   const viewport = qs("#player-viewport");
   if (!viewport || viewport.dataset.hideBound) return;
   viewport.dataset.hideBound = "1";
@@ -66,18 +75,6 @@ function bindOverlayAutoHide() {
     revealPlayerControls();
   }, { passive: true });
   viewport.addEventListener("mousemove", revealPlayerControls, { passive: true });
-  if (!window.__w00PlayerClickBound) {
-    window.__w00PlayerClickBound = true;
-    document.addEventListener("click", (event) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (!target.closest("#player-viewport")) return;
-      if (isControlTarget(target)) return;
-      const overlay = qs("#player-overlay");
-      if (!overlay || overlay.dataset.mode !== "direct") return;
-      togglePlayerControls();
-    }, { passive: true });
-  }
   if (!window.__w00PlayerKeyBound) {
     window.__w00PlayerKeyBound = true;
     document.addEventListener("keydown", revealPlayerControls);

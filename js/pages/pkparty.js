@@ -2313,10 +2313,18 @@ function togglePartyControls() {
 }
 
 function isPartyControlTarget(target) {
-  return !!target?.closest?.("button, a, input, select, textarea, .timeline");
+  return !!target?.closest?.("button, a, input, select, textarea, .timeline, .player-top-bar, .player-bottom-wrapper");
 }
 
 function bindPartyOverlayAutoHide() {
+  const overlay = qs("#party-overlay");
+  if (overlay && !overlay.dataset.clickBound) {
+    overlay.dataset.clickBound = "1";
+    overlay.addEventListener("click", (event) => {
+      if (isPartyControlTarget(event.target)) return;
+      togglePartyControls();
+    });
+  }
   const stage = qs("#party-stage");
   if (!stage || stage.dataset.hideBound) return;
   stage.dataset.hideBound = "1";
@@ -2328,22 +2336,9 @@ function bindPartyOverlayAutoHide() {
   stage.addEventListener("pointerdown", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    const overlay = qs("#party-overlay");
     if (!overlay || overlay.classList.contains("controls-hidden")) return;
     if (target.closest("#party-overlay")) revealPartyControls();
   }, { passive: true });
-  if (!window.__w00PartyClickBound) {
-    window.__w00PartyClickBound = true;
-    document.addEventListener("click", (event) => {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (!target.closest("#party-stage")) return;
-      if (isPartyControlTarget(target)) return;
-      const overlay = qs("#party-overlay");
-      if (!overlay) return;
-      togglePartyControls();
-    }, { passive: true });
-  }
   if (!window.__w00PartyOverlayKeyBound) {
     window.__w00PartyOverlayKeyBound = true;
     document.addEventListener("keydown", revealPartyControls);
