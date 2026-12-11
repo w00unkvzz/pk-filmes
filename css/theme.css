@@ -994,7 +994,6 @@ body[data-page="pkparty"] .page-shell { min-height: calc(100dvh - var(--topbar-h
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: #000;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
 }
 .party-stage.has-video { background: #000; }
 .party-video-wrap,

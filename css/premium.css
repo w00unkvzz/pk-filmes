@@ -1711,7 +1711,7 @@ a.details-tag:hover { color: #fff; text-decoration: underline; }
 }
 
 .party-overlay {
-  background: linear-gradient(0deg, rgba(0, 0, 0, .9), transparent 60%);
+  background: transparent;
 }
 
 /* Player ------------------------------------------------------------- */
@@ -1720,11 +1720,11 @@ body[data-page="player"] { background: #000; }
 .player-stage { background: #000; }
 
 .player-top-bar {
-  background: linear-gradient(180deg, rgba(0, 0, 0, .8), transparent);
+  background: transparent;
 }
 
 .player-bottom-wrapper {
-  background: linear-gradient(0deg, rgba(0, 0, 0, .92), transparent);
+  background: transparent;
 }
 
 .timeline-progress { background: var(--accent); }

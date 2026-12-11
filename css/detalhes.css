@@ -703,7 +703,6 @@ body[data-page="player"] .app { display: block; min-height: 100vh; }
   flex-direction: column;
   justify-content: space-between;
   background: transparent;
-  text-shadow: 0 1px 4px rgba(0,0,0,.9);
   opacity: 1;
   /* Hiding the whole overlay used to fade a full-screen layer over a decoding
      video. On Android that shows up as a frozen frame + stuttering controls.
@@ -810,7 +809,6 @@ body[data-page="player"] .app { display: block; min-height: 100vh; }
   font-size: 13px;
   font-weight: 800;
   letter-spacing: .04em;
-  box-shadow: 0 4px 15px rgba(0,0,0,.5);
   transition: transform .2s, background .2s;
 }
 .skip-intro-btn[hidden],
@@ -842,7 +840,6 @@ body[data-page="player"] .app { display: block; min-height: 100vh; }
   color: #fff;
   font-size: 13px;
   font-weight: 500;
-  box-shadow: 0 10px 30px rgba(0,0,0,.8);
   animation: player-fade-in .3s ease-out;
 }
 .continue-prompt[hidden] { display: none !important; }
@@ -876,7 +873,6 @@ body[data-page="player"] .app { display: block; min-height: 100vh; }
   height: 4px;
   border-radius: 2px;
   background: rgba(255,255,255,.2);
-  box-shadow: 0 1px 4px rgba(0,0,0,.65);
   cursor: pointer;
   transition: height .1s ease;
   touch-action: none;
