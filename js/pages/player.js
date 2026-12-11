@@ -66,12 +66,19 @@ function bindOverlayAutoHide() {
     revealPlayerControls();
   }, { passive: true });
   viewport.addEventListener("mousemove", revealPlayerControls, { passive: true });
-  viewport.addEventListener("click", (event) => {
-    if (isControlTarget(event.target)) return;
-    const overlay = qs("#player-overlay");
-    if (!overlay || overlay.dataset.mode !== "direct") return;
-    togglePlayerControls();
-  }, { passive: true });
+  if (!window.__w00PlayerClickBound) {
+    window.__w00PlayerClickBound = true;
+    document.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (!target.closest("#player-page")) return;
+      if (target.closest(".episodes-section")) return;
+      if (isControlTarget(target)) return;
+      const overlay = qs("#player-overlay");
+      if (!overlay || overlay.dataset.mode !== "direct") return;
+      togglePlayerControls();
+    }, { passive: true });
+  }
   if (!window.__w00PlayerKeyBound) {
     window.__w00PlayerKeyBound = true;
     document.addEventListener("keydown", revealPlayerControls);
