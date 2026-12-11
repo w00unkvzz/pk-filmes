@@ -61,9 +61,11 @@ function bindOverlayAutoHide() {
   const viewport = qs("#player-viewport");
   if (!viewport || viewport.dataset.hideBound) return;
   viewport.dataset.hideBound = "1";
-  ["pointermove", "mousemove"].forEach((eventName) => {
-    viewport.addEventListener(eventName, revealPlayerControls, { passive: true });
-  });
+  viewport.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "touch") return;
+    revealPlayerControls();
+  }, { passive: true });
+  viewport.addEventListener("mousemove", revealPlayerControls, { passive: true });
   viewport.addEventListener("click", (event) => {
     if (isControlTarget(event.target)) return;
     const overlay = qs("#player-overlay");
