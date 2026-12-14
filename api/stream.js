@@ -11,6 +11,10 @@ const SHOWS = {
 // Same idea for series hosted on 123flmsfree. Each season has its own slug and
 // every episode page carries a freshly signed mediaInfoList.
 const SHOWS_123 = {
+  "mashle": {
+    1: "PUqcWB8crZEPWHSy5fcuN-Mashle-Magic-and-Muscles",
+    2: "LrykOW7oA7nZ6HupYzMbS-Mashle-Magic-and-Muscles-Season-2"
+  },
   "tokyo-ghoul": {
     1: "dar6nORSM7rDtwcSOUeSq-Tokyo-Ghoulzz-Season-1",
     2: "zTz3MoE9Ki9gzwBuoxt6n-Tokyo-Ghoul-Root-A-Season-2",
