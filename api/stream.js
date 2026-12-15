@@ -114,6 +114,13 @@ const MOVIES = {
     prefer: "GROOT_SD",
     referer: "https://video.playspelis.com/"
   },
+  "o-estranho-mundo-de-jack": {
+    pages: [
+      "https://ww20.321moviesfree.com/pt/detail/movie/F2cyd8VnOqgrBADxpLUQ4-The-Nightmare-Before-Christmas"
+    ],
+    prefer: "GROOT_LD",
+    referer: "https://ww20.321moviesfree.com/"
+  },
   "a-visita-298312": {
     pages: [
       "https://peliculaplay.com/pt/detail/movie/NZg19svp438mheWvRbPpm-The-Visit"
