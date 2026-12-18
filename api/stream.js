@@ -93,6 +93,13 @@ const SHOWS_PELICULA = {
 // a fresh `mediaUrl`, so resolve it on demand instead of storing a token that
 // dies in a few days.
 const MOVIES = {
+  "tres-horas-para-viver": {
+    pages: [
+      "https://latino.solo-latino.com/pt/detail/movie/zwJPUMNsVreHJxP0FehTY-Runner"
+    ],
+    prefer: "GROOT_SD",
+    referer: "https://latino.solo-latino.com/"
+  },
   "flow": {
     pages: [
       "https://latino.solo-latino.com/pt/detail/movie/6Dp631HKHbVuYeOf3Y37h-Flow"
