@@ -32,6 +32,11 @@ const SHOWS_123 = {
 // Portuguese-dubbed catalog hosted by Solo Latino. The detail page has the
 // same __NEXT_DATA__/mediaInfoList shape as the 123 providers.
 const SHOWS_SOLO = {
+  "kakegurui": {
+    1: "2MRj0OBkKFa8qxL6hoHss-Kakegurui",
+    2: "nT6iffVTTu1rbp6p63v09-Kakegurui-%C3%97%C3%97",
+    3: "M5WQktJ6cHDp4Qq2tLp2T-Kakegurui-Twin"
+  },
   "kamisama-hajimemashita": {
     1: "h5U5N3hWZJn7uSLhtZhZF-Kamisama-Kiss-Season-1",
     2: "fCdiQiUbiQ8uhOW9Dcil1-Kamisama-Kiss-Season-2"
