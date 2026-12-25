@@ -170,6 +170,13 @@ const MOVIES = {
     ],
     prefer: "GROOT_SD",
     referer: "https://www3.dramasfree.com/"
+  },
+  "dia-ruim": {
+    pages: [
+      "https://ww1.123flmsfree.com/pt/detail/movie/1ooG3VkpB19yFNmGzbJm4-Bad-Day"
+    ],
+    prefer: "GROOT_SD",
+    referer: "https://ww1.123flmsfree.com/"
   }
 };
 
